@@ -1,0 +1,22 @@
+{
+  "name": "@peregrine/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Command-line tool for validating and planning Peregrine configuration.",
+  "type": "module",
+  "bin": {
+    "peregrine": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@peregrine/schema": "workspace:*",
+    "commander": "^15.1.0"
+  }
+}

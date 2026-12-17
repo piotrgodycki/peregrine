@@ -1,0 +1,45 @@
+name: peregrine
+
+services:
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://peregrine:peregrine@postgres:5432/peregrine
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: log
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: peregrine
+      POSTGRES_PASSWORD: peregrine
+      POSTGRES_DB: peregrine
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U peregrine']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

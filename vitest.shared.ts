@@ -1,0 +1,9 @@
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Tests import workspace packages straight from their TypeScript sources, so they
+ * run without building those packages first.
+ */
+export const workspaceAliases = {
+  '@peregrine/schema': fileURLToPath(new URL('./packages/schema/src/index.ts', import.meta.url)),
+};
