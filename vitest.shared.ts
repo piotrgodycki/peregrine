@@ -6,4 +6,5 @@ import { fileURLToPath } from 'node:url';
  */
 export const workspaceAliases = {
   '@peregrine/schema': fileURLToPath(new URL('./packages/schema/src/index.ts', import.meta.url)),
+  '@peregrine/config': fileURLToPath(new URL('./packages/config/src/index.ts', import.meta.url)),
 };

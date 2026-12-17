@@ -1,0 +1,324 @@
+{
+  "$id": "https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/rules.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "rules": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "const": "threshold"
+              },
+              "metric": {
+                "type": "string",
+                "enum": [
+                  "cpu_percent",
+                  "memory_percent",
+                  "disk_percent",
+                  "queue_size",
+                  "error_rate"
+                ]
+              },
+              "operator": {
+                "type": "string",
+                "enum": [
+                  ">",
+                  ">=",
+                  "<",
+                  "<="
+                ]
+              },
+              "value": {
+                "type": "number"
+              },
+              "for": {
+                "default": "5m",
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "type",
+              "metric",
+              "operator",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "const": "heartbeat"
+              },
+              "missingFor": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "type",
+              "missingFor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "const": "process"
+              },
+              "process": {
+                "type": "string",
+                "minLength": 1
+              },
+              "for": {
+                "default": "2m",
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "type",
+              "process"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "const": "vulnerability"
+              },
+              "minSeverity": {
+                "default": "medium",
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "const": "cost"
+              },
+              "service": {
+                "type": "string",
+                "minLength": 1
+              },
+              "increasePercent": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "comparedTo": {
+                "default": "previous-month",
+                "type": "string",
+                "enum": [
+                  "previous-week",
+                  "previous-month"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "type",
+              "service",
+              "increasePercent"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "overrides": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "number"
+          },
+          "for": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+          },
+          "missingFor": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+          },
+          "minSeverity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "increasePercent": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false
+}

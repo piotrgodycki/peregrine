@@ -1,0 +1,142 @@
+{
+  "$id": "https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/peregrine.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "organization": {
+      "type": "string",
+      "minLength": 1
+    },
+    "roles": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    },
+    "channels": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            },
+            "smtp": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "port": {
+                  "default": 587,
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "secure": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "user": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "password": {
+                  "type": "string",
+                  "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+                }
+              },
+              "required": [
+                "host"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "from",
+            "smtp"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "integrations": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "jira": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "user": {
+              "type": "string",
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            },
+            "apiToken": {
+              "type": "string",
+              "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+            },
+            "webhookSecret": {
+              "type": "string",
+              "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+            }
+          },
+          "required": [
+            "url",
+            "user",
+            "apiToken"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "notifications": {
+      "default": {
+        "emailFallbackFrom": "critical",
+        "cooldown": "1h"
+      },
+      "type": "object",
+      "properties": {
+        "emailFallbackFrom": {
+          "default": "critical",
+          "type": "string",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "cooldown": {
+          "default": "1h",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(m|h)$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "organization",
+    "roles"
+  ],
+  "additionalProperties": false
+}

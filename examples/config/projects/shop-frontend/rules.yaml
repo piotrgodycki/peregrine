@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/rules.schema.json
+version: 1
+
+# Project-only rules.
+rules:
+  - id: checkout-queue-stopped
+    type: process
+    process: checkout-worker
+    severity: critical
+
+# Changes to the defaults from the root rules.yaml.
+overrides:
+  - id: high-cpu
+    value: 75
+  - id: known-vulnerability
+    severity: critical

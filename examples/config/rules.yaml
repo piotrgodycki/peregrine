@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/rules.schema.json
+# Default rules for every project. Projects adjust them under "overrides".
+version: 1
+rules:
+  - id: agent-silent
+    type: heartbeat
+    missingFor: 15m
+    severity: high
+
+  - id: high-cpu
+    type: threshold
+    metric: cpu_percent
+    operator: '>'
+    value: 85
+    for: 10m
+    severity: medium
+
+  - id: disk-almost-full
+    type: threshold
+    metric: disk_percent
+    operator: '>='
+    value: 90
+    severity: high
+
+  - id: known-vulnerability
+    type: vulnerability
+    minSeverity: medium
+    severity: high

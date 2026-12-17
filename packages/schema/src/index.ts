@@ -3,9 +3,11 @@
  * and the payload agents send. Both are versioned so that older agents and older
  * configuration repositories keep working after an upgrade.
  */
-
-/** Version of the configuration format read from a configuration repository. */
-export const CONFIG_FORMAT_VERSION = 1;
-
-/** Version of the payload that agents send to the ingest endpoint. */
-export const INGEST_FORMAT_VERSION = 1;
+export * from './versions.js';
+export * from './config/common.js';
+export * from './config/mcp.js';
+export * from './config/peregrine.js';
+export * from './config/people.js';
+export * from './config/project.js';
+export * from './config/rules.js';
+export * from './config/skill.js';

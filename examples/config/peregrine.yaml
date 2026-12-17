@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/peregrine.schema.json
+version: 1
+organization: Example Agency
+
+# Roles a person can hold in a project. Owners in project.yaml use these names.
+roles:
+  - frontend
+  - backend
+  - devops
+
+channels:
+  email:
+    from: peregrine@example.com
+    smtp:
+      host: smtp.example.com
+      port: 587
+      user: peregrine@example.com
+      password: ${secret:SMTP_PASSWORD}
+
+integrations:
+  jira:
+    url: https://example.atlassian.net
+    user: peregrine@example.com
+    apiToken: ${secret:JIRA_API_TOKEN}
+    webhookSecret: ${secret:JIRA_WEBHOOK_SECRET}
+
+notifications:
+  emailFallbackFrom: critical
+  cooldown: 1h

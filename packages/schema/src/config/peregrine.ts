@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { formatVersion, secretRef, severity, slug } from './common.js';
+
+const emailChannel = z.strictObject({
+  from: z.email(),
+  smtp: z.strictObject({
+    host: z.string().min(1),
+    port: z.number().int().min(1).max(65535).default(587),
+    secure: z.boolean().default(false),
+    user: z.string().min(1).optional(),
+    password: secretRef.optional(),
+  }),
+});
+
+const jiraIntegration = z.strictObject({
+  /** Site URL, for example https://your-company.atlassian.net */
+  url: z.url({ protocol: /^https$/ }),
+  user: z.email(),
+  apiToken: secretRef,
+  webhookSecret: secretRef.optional(),
+});
+
+/** `peregrine.yaml`: settings shared by every project. */
+export const peregrineFile = z.strictObject({
+  version: formatVersion,
+  organization: z.string().min(1),
+  /** Roles a person can hold in a project, e.g. frontend, backend, devops. */
+  roles: z.array(slug).min(1),
+  channels: z
+    .strictObject({
+      email: emailChannel.optional(),
+    })
+    .default({}),
+  integrations: z
+    .strictObject({
+      jira: jiraIntegration.optional(),
+    })
+    .default({}),
+  notifications: z
+    .strictObject({
+      /** Incidents at or above this severity are also sent by email as a fallback. */
+      emailFallbackFrom: severity.default('critical'),
+      /** Do not notify again about the same incident within this window. */
+      cooldown: z
+        .string()
+        .regex(/^[1-9][0-9]*(m|h)$/)
+        .default('1h'),
+    })
+    .default({ emailFallbackFrom: 'critical', cooldown: '1h' }),
+});
+
+export type PeregrineFile = z.infer<typeof peregrineFile>;

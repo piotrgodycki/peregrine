@@ -6,7 +6,7 @@ vulnerability feeds, turns logs and metrics into deduplicated incidents, and rou
 each incident to the person who owns the project.
 
 > **Status:** early development. The pieces below are being built step by step;
-> only the service skeleton exists today.
+> today there is the service skeleton and the configuration format with its validator.
 
 ## How it works
 
@@ -42,6 +42,17 @@ Or run the whole stack in containers:
 
 ```sh
 docker compose up --build
+```
+
+## Configuration
+
+Projects, people, roles, channels, rules, AI skills and MCP servers are defined as files
+in a configuration repository. See [docs/configuration.md](docs/configuration.md) and the
+example in [`examples/config`](examples/config).
+
+```sh
+pnpm build
+node packages/cli/dist/main.js config validate examples/config
 ```
 
 ## Development

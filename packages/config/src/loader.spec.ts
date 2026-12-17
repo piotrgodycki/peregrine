@@ -1,0 +1,217 @@
+import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { checkSecrets, effectiveRules, loadConfig, type ConfigIssue } from './index.js';
+
+const EXAMPLE = new URL('../../../examples/config', import.meta.url).pathname;
+
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'peregrine-config-'));
+  await cp(EXAMPLE, root, { recursive: true });
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+async function edit(file: string, change: (text: string) => string) {
+  const path = join(root, file);
+  await writeFile(path, change(await readFile(path, 'utf8')));
+}
+
+function errors(issues: ConfigIssue[]) {
+  return issues.filter((issue) => issue.level === 'error');
+}
+
+describe('loadConfig', () => {
+  it('loads the example configuration without errors or warnings', async () => {
+    const { config, issues } = await loadConfig(root);
+
+    expect(issues).toEqual([]);
+    expect(config?.projects.map((p) => p.id)).toEqual(['corporate-site', 'shop-frontend']);
+    expect(config?.people.people).toHaveLength(3);
+    const shop = config?.projects.find((p) => p.id === 'shop-frontend');
+    expect(shop?.skills.map((s) => s.name)).toEqual(['debug-nextjs-errors']);
+    expect(Object.keys(shop?.mcp?.mcpServers ?? {})).toEqual(['github', 'sentry']);
+    expect(shop?.context).toContain('checkout-worker');
+  });
+
+  it('collects every referenced secret, including ones inside longer strings', async () => {
+    const { config } = await loadConfig(root);
+    const names = new Set(config?.secrets.map((s) => s.name));
+
+    expect(names).toEqual(
+      new Set([
+        'SMTP_PASSWORD',
+        'JIRA_API_TOKEN',
+        'JIRA_WEBHOOK_SECRET',
+        'TEAMS_WEBHOOK_SHOP',
+        'TEAMS_WEBHOOK_CORPORATE',
+        'GITHUB_MCP_TOKEN',
+      ]),
+    );
+  });
+
+  it('points at the line of an owner who is not in people.yaml', async () => {
+    await edit('projects/shop-frontend/project.yaml', (t) =>
+      t.replace('frontend: [anna]', 'frontend: [anna, marek]'),
+    );
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeUndefined();
+    expect(errors(issues)).toEqual([
+      {
+        level: 'error',
+        file: 'projects/shop-frontend/project.yaml',
+        line: 17,
+        column: 20,
+        path: 'owners.frontend[1]',
+        message: 'person "marek" is not in people.yaml',
+      },
+    ]);
+  });
+
+  it('rejects a role that peregrine.yaml does not define', async () => {
+    await edit('projects/corporate-site/project.yaml', (t) =>
+      t.replace('backend: [ola]', 'qa: [ola]'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]?.message).toBe(
+      'role "qa" is not defined in peregrine.yaml (roles: frontend, backend, devops)',
+    );
+  });
+
+  it('rejects a credential written as plain text in mcp.json', async () => {
+    await edit('projects/shop-frontend/mcp.json', (t) =>
+      t.replace('Bearer ${secret:GITHUB_MCP_TOKEN}', 'Bearer ghp_abc123'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)).toMatchObject([
+      {
+        file: 'projects/shop-frontend/mcp.json',
+        line: 7,
+        path: 'mcpServers.github.headers.Authorization',
+      },
+    ]);
+  });
+
+  it('rejects an override field that does not apply to the rule type', async () => {
+    await edit('projects/shop-frontend/rules.yaml', (t) =>
+      t.replace('  - id: known-vulnerability\n', '  - id: known-vulnerability\n    value: 3\n'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]?.message).toBe(
+      '"value" does not apply to vulnerability rule "known-vulnerability"',
+    );
+  });
+
+  it('asks to use overrides when a project redefines a default rule', async () => {
+    await edit('projects/shop-frontend/rules.yaml', (t) =>
+      t.replace('id: checkout-queue-stopped', 'id: agent-silent'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]?.message).toContain('change it under "overrides" instead');
+  });
+
+  it('reports YAML syntax errors with their line', async () => {
+    await edit('people.yaml', (t) => t.replace('  - id: tomasz', '  - id: [tomasz'));
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]).toMatchObject({ file: 'people.yaml', line: 13 });
+  });
+
+  it('rejects an unsupported format version', async () => {
+    await edit('peregrine.yaml', (t) => t.replace('version: 1', 'version: 2'));
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]).toMatchObject({
+      file: 'peregrine.yaml',
+      path: 'version',
+      message: 'only format version 1 is supported',
+    });
+  });
+
+  it('requires SKILL.md frontmatter', async () => {
+    await mkdir(join(root, 'projects/shop-frontend/skills/broken'));
+    await writeFile(
+      join(root, 'projects/shop-frontend/skills/broken/SKILL.md'),
+      '# No frontmatter',
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)[0]).toMatchObject({
+      file: 'projects/shop-frontend/skills/broken/SKILL.md',
+    });
+  });
+
+  it('warns when a Teams owner has no UPN for @mentions', async () => {
+    await edit('people.yaml', (t) => t.replace('    teams:\n      upn: ola@example.com\n', ''));
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeDefined();
+    expect(issues).toMatchObject([{ level: 'warning', path: 'owners.backend[0]' }]);
+  });
+});
+
+describe('checkSecrets', () => {
+  it('reports each missing secret once', async () => {
+    const { config } = await loadConfig(root);
+    if (!config) throw new Error('example config should load');
+
+    const issues = checkSecrets(
+      config,
+      new Set(['SMTP_PASSWORD', 'JIRA_API_TOKEN', 'JIRA_WEBHOOK_SECRET', 'GITHUB_MCP_TOKEN']),
+    );
+
+    expect(issues.map((i) => i.message)).toEqual([
+      'secret TEAMS_WEBHOOK_CORPORATE is not set',
+      'secret TEAMS_WEBHOOK_SHOP is not set',
+    ]);
+  });
+});
+
+describe('effectiveRules', () => {
+  it('applies project overrides on top of the defaults and adds project rules', async () => {
+    const { config } = await loadConfig(root);
+    if (!config) throw new Error('example config should load');
+
+    const rules = effectiveRules(config, 'shop-frontend');
+
+    expect(rules.map((r) => r.id)).toEqual([
+      'agent-silent',
+      'high-cpu',
+      'disk-almost-full',
+      'known-vulnerability',
+      'checkout-queue-stopped',
+    ]);
+    expect(rules.find((r) => r.id === 'high-cpu')).toMatchObject({ value: 75, for: '10m' });
+    expect(rules.find((r) => r.id === 'known-vulnerability')?.severity).toBe('critical');
+  });
+
+  it('leaves out rules switched off for a project', async () => {
+    await edit('projects/shop-frontend/rules.yaml', (t) =>
+      t.replace('  - id: high-cpu\n    value: 75', '  - id: high-cpu\n    enabled: false'),
+    );
+    const { config } = await loadConfig(root);
+    if (!config) throw new Error('config should load');
+
+    expect(effectiveRules(config, 'shop-frontend').map((r) => r.id)).not.toContain('high-cpu');
+    expect(effectiveRules(config, 'corporate-site').map((r) => r.id)).toContain('high-cpu');
+  });
+});

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/people.schema.json
+version: 1
+people:
+  - id: anna
+    name: Anna Nowak
+    email: anna@example.com
+    jira:
+      accountId: 5b10a2844c20165700ede21g
+    teams:
+      upn: anna@example.com
+
+  - id: tomasz
+    name: Tomasz Kowalski
+    email: tomasz@example.com
+    teams:
+      upn: tomasz@example.com
+
+  - id: ola
+    name: Aleksandra Wiśniewska
+    email: ola@example.com
+    teams:
+      upn: ola@example.com

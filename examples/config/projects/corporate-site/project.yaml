@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/project.schema.json
+version: 1
+name: Corporate site
+description: AEM 6.5 on-premise with two publish instances behind Dispatcher.
+stack: [aem, java]
+
+servers:
+  - id: author
+    hostname: aem-author.example.com
+  - id: publish-1
+    hostname: aem-publish-1.example.com
+  - id: publish-2
+    hostname: aem-publish-2.example.com
+  - id: dispatcher
+    hostname: aem-dispatcher.example.com
+
+owners:
+  backend: [ola]
+  devops: [tomasz]
+
+notifications:
+  email:
+    cc: [aem-team@example.com]
+  teams:
+    webhook: ${secret:TEAMS_WEBHOOK_CORPORATE}
