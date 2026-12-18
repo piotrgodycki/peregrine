@@ -17,3 +17,20 @@ export {
   type FieldChange,
   planSync,
 } from './sync.js';
+export {
+  AgentTokenError,
+  type AgentTokenInfo,
+  agentTokenPrefix,
+  type AuthenticatedAgent,
+  createAgentToken,
+  generateAgentToken,
+  hashAgentToken,
+  type IssuedAgentToken,
+  isAgentTokenFormat,
+  listAgentTokens,
+  revokeAgentToken,
+  rotateAgentToken,
+  type VerifyResult,
+  verifyAgentToken,
+} from './agent-tokens.js';
+export { storeReading, type StoredReading } from './readings.js';

@@ -11,3 +11,4 @@ export * from './config/people.js';
 export * from './config/project.js';
 export * from './config/rules.js';
 export * from './config/skill.js';
+export * from './ingest/reading.js';

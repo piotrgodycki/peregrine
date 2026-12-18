@@ -78,6 +78,9 @@ importers:
       '@nestjs/testing':
         specifier: ^12.7.2
         version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@peregrine/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
       '@swc-node/register':
         specifier: ^1.10.0
         version: 1.12.1(@swc/core@1.16.31)(@swc/types@0.1.28)(typescript@6.0.3)
@@ -152,6 +155,15 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/simulator:
+    dependencies:
+      '@peregrine/schema':
+        specifier: workspace:*
+        version: link:../schema
+      commander:
+        specifier: ^15.1.0
+        version: 15.1.0
 
 packages:
 

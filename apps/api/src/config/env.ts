@@ -11,6 +11,14 @@ const envSchema = z.object({
   CONFIG_DIR: z.string().min(1),
   /** Commit of the configuration being deployed, recorded with each sync. */
   CONFIG_COMMIT: z.string().min(1).optional(),
+  /** Readings one agent token may send per minute; agents send one a minute by default. */
+  INGEST_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  /** Largest request body accepted, in bytes. A reading with every npm package of a large app fits in 5 MB. */
+  INGEST_MAX_BODY_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .default(5 * 1024 * 1024),
 });
 
 export type Env = z.infer<typeof envSchema>;

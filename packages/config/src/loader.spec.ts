@@ -31,7 +31,11 @@ describe('loadConfig', () => {
     const { config, issues } = await loadConfig(root);
 
     expect(issues).toEqual([]);
-    expect(config?.projects.map((p) => p.id)).toEqual(['corporate-site', 'shop-frontend']);
+    expect(config?.projects.map((p) => p.id)).toEqual([
+      'company-blog',
+      'corporate-site',
+      'shop-frontend',
+    ]);
     expect(config?.people.people).toHaveLength(3);
     const shop = config?.projects.find((p) => p.id === 'shop-frontend');
     expect(shop?.skills.map((s) => s.name)).toEqual(['debug-nextjs-errors']);

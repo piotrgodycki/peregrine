@@ -23,7 +23,7 @@ describe('peregrine config validate', () => {
 
     expect(ok).toBe(true);
     expect(output).toBe(
-      '✓ Configuration is valid: 2 projects, 3 people, 2 skills, 6 secrets referenced',
+      '✓ Configuration is valid: 3 projects, 3 people, 2 skills, 6 secrets referenced',
     );
   });
 
@@ -74,7 +74,7 @@ describe('peregrine config validate', () => {
     expect(JSON.parse(output)).toMatchObject({
       ok: true,
       issues: [],
-      summary: { projects: ['corporate-site', 'shop-frontend'], people: 3 },
+      summary: { projects: ['company-blog', 'corporate-site', 'shop-frontend'], people: 3 },
     });
   });
 });

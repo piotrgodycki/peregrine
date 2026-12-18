@@ -14,7 +14,7 @@ export function logLevels(env: Env) {
 export async function createApp(env: Env, runtime: Runtime): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env, runtime),
-    new FastifyAdapter({ trustProxy: true }),
+    new FastifyAdapter({ trustProxy: true, bodyLimit: env.INGEST_MAX_BODY_BYTES }),
     { logger: logLevels(env) },
   );
   app.enableShutdownHooks();

@@ -54,7 +54,7 @@ describe('health endpoints', () => {
     expect(response.json()).toMatchObject({
       status: 'ok',
       database: 'ok',
-      projects: 2,
+      projects: 3,
       configDeployment: { id: 1, commit: 'abc123' },
     });
   });

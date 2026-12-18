@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigserial,
   foreignKey,
   index,
   integer,
@@ -89,7 +90,11 @@ export const projectOwners = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.role, t.personId] })],
 );
 
-/** Credentials agents use to send readings. Only a hash of each token is stored. */
+/**
+ * Credentials agents use to send readings. Only a SHA-256 hash of each token is stored,
+ * with a short prefix to tell tokens apart in listings. A token with `revokedAt` in the
+ * future still works until then, which gives agents time to switch after a rotation.
+ */
 export const agentTokens = pgTable(
   'agent_tokens',
   {
@@ -99,6 +104,7 @@ export const agentTokens = pgTable(
       .references(() => projects.id),
     serverId: text('server_id').notNull(),
     tokenHash: text('token_hash').notNull(),
+    tokenPrefix: text('token_prefix').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
@@ -123,3 +129,35 @@ export const configDeployments = pgTable('config_deployments', {
     .notNull()
     .default(sql`'[]'::jsonb`),
 });
+
+/**
+ * Readings sent by agents, stored as received (after validation) so that later steps
+ * can derive inventory, events and incidents from them. `readingId` comes from the agent
+ * and makes resending the same reading harmless.
+ */
+export const readings = pgTable(
+  'readings',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    projectId: text('project_id').notNull(),
+    serverId: text('server_id').notNull(),
+    readingId: uuid('reading_id').notNull(),
+    tokenId: uuid('token_id')
+      .notNull()
+      .references(() => agentTokens.id),
+    formatVersion: integer('format_version').notNull(),
+    agentName: text('agent_name').notNull(),
+    agentVersion: text('agent_version').notNull(),
+    collectedAt: timestamp('collected_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    payload: jsonb('payload').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId, t.serverId],
+      foreignColumns: [servers.projectId, servers.id],
+    }),
+    uniqueIndex('readings_server_reading_idx').on(t.projectId, t.serverId, t.readingId),
+    index('readings_server_collected_idx').on(t.projectId, t.serverId, t.collectedAt),
+  ],
+);

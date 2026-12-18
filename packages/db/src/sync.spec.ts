@@ -53,7 +53,7 @@ describe('planSync', () => {
       project: count('project'),
       server: count('server'),
       owner: count('owner'),
-    }).toEqual({ person: 3, project: 2, server: 7, owner: 4 });
+    }).toEqual({ person: 3, project: 3, server: 8, owner: 5 });
   });
 
   it('reports nothing once the database matches the configuration', async () => {
@@ -82,6 +82,7 @@ describe('applySync', () => {
 
     const owners = await db.select().from(schema.projectOwners);
     expect(owners.map((o) => `${o.projectId}/${o.role}/${o.personId}`).sort()).toEqual([
+      'company-blog/backend/ola',
       'corporate-site/backend/ola',
       'corporate-site/devops/tomasz',
       'shop-frontend/devops/tomasz',
@@ -89,7 +90,7 @@ describe('applySync', () => {
     ]);
 
     const [deployment] = await db.select().from(schema.configDeployments);
-    expect(deployment).toMatchObject({ commit: 'abc123', changeCount: 16 });
+    expect(deployment).toMatchObject({ commit: 'abc123', changeCount: 19 });
   });
 
   it('updates changed fields and lists them in the plan', async () => {

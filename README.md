@@ -7,7 +7,8 @@ each incident to the person who owns the project.
 
 > **Status:** early development. The pieces below are being built step by step;
 > today there is the service skeleton, the configuration format with its validator,
-> and the database with configuration sync.
+> the database with configuration sync, and ingest of agent readings with an agent
+> simulator.
 
 ## How it works
 
@@ -21,11 +22,14 @@ each incident to the person who owns the project.
 
 ## Repository layout
 
-| Path              | Contents                                                   |
-| ----------------- | ---------------------------------------------------------- |
-| `apps/api`        | Central service (NestJS on Fastify, TypeScript)            |
-| `packages/schema` | Shared contracts: configuration format and agent payload   |
-| `packages/cli`    | `peregrine` command-line tool for validating configuration |
+| Path                 | Contents                                                         |
+| -------------------- | ---------------------------------------------------------------- |
+| `apps/api`           | Central service (NestJS on Fastify, TypeScript)                  |
+| `packages/schema`    | Shared contracts: configuration format and agent reading         |
+| `packages/config`    | Loading and validating a configuration repository                |
+| `packages/db`        | Database schema, migrations, configuration sync, agent tokens    |
+| `packages/cli`       | `peregrine` command-line tool: configuration and agent tokens    |
+| `packages/simulator` | `peregrine-simulator`: sends readings as a Node, AEM or WP agent |
 
 ## Quick start
 
@@ -55,6 +59,20 @@ example in [`examples/config`](examples/config).
 pnpm build
 node packages/cli/dist/main.js config validate examples/config
 ```
+
+## Sending readings
+
+Until the agent is released, the simulator plays its part. Issue a token for a server
+from the configuration and send readings with it:
+
+```sh
+pnpm build
+export DATABASE_URL=postgresql://peregrine:peregrine@localhost:5432/peregrine
+export PEREGRINE_TOKEN=$(node packages/cli/dist/main.js agent token create shop-frontend web-1 --json | jq -r .token)
+node packages/simulator/dist/main.js --profile node --scenario degraded --count 0
+```
+
+See [docs/ingest.md](docs/ingest.md) for the reading format, tokens and limits.
 
 ## Development
 

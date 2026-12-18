@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/piotrgodycki/peregrine/main/packages/schema/json-schema/project.schema.json
+version: 1
+name: Company blog
+description: WordPress with WooCommerce on a single VPS.
+stack: [wordpress, php]
+
+servers:
+  - id: web
+    hostname: blog.example.com
+
+owners:
+  backend: [ola]
