@@ -26,6 +26,11 @@ jobs:
       - run: pnpm build
       - name: JSON Schema files are up to date
         run: git diff --exit-code -- packages/schema/json-schema
+      - name: Database migrations match the schema
+        run: |
+          pnpm --filter @peregrine/db run db:generate
+          git diff --exit-code -- packages/db/drizzle
+          test -z "$(git status --porcelain -- packages/db/drizzle)"
       - name: Example configuration is valid
         run: pnpm validate:example
 

@@ -17,7 +17,12 @@
   },
   "dependencies": {
     "@peregrine/config": "workspace:*",
+    "@peregrine/db": "workspace:*",
     "@peregrine/schema": "workspace:*",
     "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "drizzle-orm": "^0.45.4"
   }
 }

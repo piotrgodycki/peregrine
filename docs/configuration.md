@@ -90,6 +90,40 @@ Options:
 | `--strict`           | Fail on warnings too, e.g. an owner without a Teams UPN          |
 | `--json`             | Print the result as JSON                                         |
 
+## Deploying
+
+Peregrine reads the configuration directory given in `CONFIG_DIR` when it starts. Before it
+accepts requests it:
+
+1. applies pending database migrations,
+2. validates the configuration and refuses to start if it has errors,
+3. syncs people, projects, servers, hosted platforms and owners into the database, and logs
+   what changed.
+
+Rules, MCP servers, skills and `context.md` are read from the configuration directly; only
+entities that monitoring data refers to are stored in the database. Anything removed from
+the configuration is archived, not deleted, so incidents and readings keep their history;
+adding it back restores it. Each sync is recorded with the commit from `CONFIG_COMMIT`, and
+`GET /health/ready` shows the configuration currently deployed.
+
+### Previewing a deploy
+
+`peregrine config plan` compares a configuration with the database and prints what a
+deploy would change, without changing anything:
+
+```text
+$ peregrine config plan --database-url postgresql://…
+~ project  shop-frontend
+    name: "Shop frontend" → "Online shop"
+- server  shop-frontend/staging (archived, history kept)
++ owner  ola becomes frontend of shop-frontend
+
+Plan: 1 to add, 1 to change, 1 to archive or remove.
+```
+
+The URL can also come from `DATABASE_URL`. Use `--json` for machine-readable output, for
+example to post the plan as a pull request comment.
+
 ## Editor support
 
 JSON Schema files for every configuration file are published in

@@ -4,6 +4,7 @@ import { InvalidEnvironmentError, loadEnv } from './env.js';
 const valid = {
   DATABASE_URL: 'postgresql://peregrine:secret@localhost:5432/peregrine',
   REDIS_URL: 'redis://localhost:6379',
+  CONFIG_DIR: '/config',
 };
 
 describe('loadEnv', () => {

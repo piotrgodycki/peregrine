@@ -6,7 +6,8 @@ vulnerability feeds, turns logs and metrics into deduplicated incidents, and rou
 each incident to the person who owns the project.
 
 > **Status:** early development. The pieces below are being built step by step;
-> today there is the service skeleton and the configuration format with its validator.
+> today there is the service skeleton, the configuration format with its validator,
+> and the database with configuration sync.
 
 ## How it works
 

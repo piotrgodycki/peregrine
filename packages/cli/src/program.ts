@@ -1,5 +1,6 @@
 import { CONFIG_FORMAT_VERSION } from '@peregrine/schema';
 import { Command } from 'commander';
+import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
 
 export const CLI_VERSION = '0.0.0';
@@ -29,6 +30,20 @@ export function buildProgram(): Command {
         if (!ok) process.exitCode = 1;
       },
     );
+
+  config
+    .command('plan')
+    .description(
+      'Show what deploying the configuration would change in the database. Changes nothing.',
+    )
+    .argument('[dir]', 'configuration repository root', '.')
+    .option('--database-url <url>', 'PostgreSQL connection URL (default: $DATABASE_URL)')
+    .option('--json', 'print the changes as JSON')
+    .action(async (dir: string, options: { databaseUrl?: string; json?: boolean }) => {
+      const { ok, output } = await planCommand(dir, options);
+      program.configureOutput().writeOut?.(`${output}\n`);
+      if (!ok) process.exitCode = 1;
+    });
 
   return program;
 }

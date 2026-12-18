@@ -7,6 +7,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'log', 'debug', 'verbose']).default('log'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Path to the configuration repository checkout (projects, people, rules). */
+  CONFIG_DIR: z.string().min(1),
+  /** Commit of the configuration being deployed, recorded with each sync. */
+  CONFIG_COMMIT: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

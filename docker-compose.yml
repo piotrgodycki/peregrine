@@ -7,6 +7,10 @@ services:
       DATABASE_URL: postgresql://peregrine:peregrine@postgres:5432/peregrine
       REDIS_URL: redis://redis:6379
       LOG_LEVEL: log
+      # Point this at your own configuration repository checkout.
+      CONFIG_DIR: /config
+    volumes:
+      - ./examples/config:/config:ro
     ports:
       - '3000:3000'
     depends_on:
