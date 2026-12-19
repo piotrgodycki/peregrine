@@ -3,6 +3,7 @@ import { createOsvClient } from '@peregrine/vulnerabilities';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
+import { IncidentsModule } from './incidents/incidents.module.js';
 import { IngestModule } from './ingest/ingest.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import type { Runtime } from './runtime/prepare.js';
@@ -15,7 +16,13 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [ConfigModule.forRoot(env), IngestModule, InventoryModule, VulnerabilitiesModule],
+      imports: [
+        ConfigModule.forRoot(env),
+        IncidentsModule,
+        IngestModule,
+        InventoryModule,
+        VulnerabilitiesModule,
+      ],
       controllers: [HealthController],
       providers: [
         { provide: DATABASE, useValue: runtime.db },

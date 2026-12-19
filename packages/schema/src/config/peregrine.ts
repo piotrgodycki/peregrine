@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { formatVersion, secretRef, severity, slug } from './common.js';
+import { duration, formatVersion, secretRef, severity, slug } from './common.js';
 
 const emailChannel = z.strictObject({
   from: z.email(),
@@ -47,6 +47,15 @@ export const peregrineFile = z.strictObject({
         .default('1h'),
     })
     .default({ emailFallbackFrom: 'critical', cooldown: '1h' }),
+  incidents: z
+    .strictObject({
+      /**
+       * A problem that comes back within this time after its incident was resolved
+       * reopens that incident instead of opening a new one.
+       */
+      reopenWithin: duration.default('24h'),
+    })
+    .default({ reopenWithin: '24h' }),
 });
 
 export type PeregrineFile = z.infer<typeof peregrineFile>;

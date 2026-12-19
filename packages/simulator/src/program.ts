@@ -13,6 +13,7 @@ export interface SimulatorRunOptions {
   count: string;
   seed?: string;
   dryRun?: boolean;
+  backfill?: boolean;
 }
 
 export interface Io {
@@ -45,6 +46,10 @@ export async function runSimulator(
     io.err('✗ --count must be a whole number (0 runs until stopped).');
     return 1;
   }
+  if (options.backfill && count === 0) {
+    io.err('✗ --backfill needs a --count of readings to send.');
+    return 1;
+  }
   const token = options.token ?? env.PEREGRINE_TOKEN;
   if (!options.dryRun && !token) {
     io.err(
@@ -63,9 +68,14 @@ export async function runSimulator(
     seed,
   });
 
+  // A backfill dates the readings `--interval` apart, ending now, and sends them at once.
+  const start = io.now().getTime() - (options.backfill ? (count - 1) * intervalSeconds * 1000 : 0);
   for (let sent = 0; count === 0 || sent < count; sent++) {
-    if (sent > 0) await io.sleep(intervalSeconds * 1000);
-    const reading = simulation.next(io.now());
+    if (sent > 0 && !options.backfill) await io.sleep(intervalSeconds * 1000);
+    const collectedAt = options.backfill
+      ? new Date(start + sent * intervalSeconds * 1000)
+      : io.now();
+    const reading = simulation.next(collectedAt);
     if (options.dryRun) {
       io.out(JSON.stringify(reading, null, 2));
       continue;
@@ -116,6 +126,10 @@ export function buildProgram(env: Record<string, string | undefined>, io: Io): C
     .option('--interval <duration>', 'time between readings', '60s')
     .option('-n, --count <n>', 'readings to send; 0 runs until stopped', '1')
     .option('--seed <n>', 'seed for reproducible readings')
+    .option(
+      '--backfill',
+      'date the readings --interval apart, ending now, and send them without waiting',
+    )
     .option('--dry-run', 'print readings as JSON instead of sending them')
     .action(async (options: SimulatorRunOptions) => {
       process.exitCode = await runSimulator(options, env, io);

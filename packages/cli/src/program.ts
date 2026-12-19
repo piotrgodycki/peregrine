@@ -12,6 +12,12 @@ import {
   inventoryListCommand,
   inventoryServersCommand,
 } from './commands/inventory.js';
+import {
+  incidentsAckCommand,
+  incidentsListCommand,
+  incidentsResolveCommand,
+  incidentsShowCommand,
+} from './commands/incidents.js';
 import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
 import {
@@ -25,7 +31,7 @@ export const CLI_VERSION = '0.0.0';
 export function buildProgram(): Command {
   const program = new Command('peregrine')
     .description(
-      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory and its vulnerabilities.',
+      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities and incidents.',
     )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
@@ -225,6 +231,61 @@ export function buildProgram(): Command {
         report(await eventsCommand(project, options));
       },
     );
+
+  const incidents = program
+    .command('incidents')
+    .description('Problems found by the rules, one per project, rule and subject.');
+
+  incidents
+    .command('list')
+    .description('List incidents, most severe and most recent first.')
+    .argument('[project]', 'only this project')
+    .option(
+      '--status <status...>',
+      'open, acknowledged, resolved or all (default: open acknowledged)',
+    )
+    .option('--limit <n>', 'at most this many incidents', '50')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        project: string | undefined,
+        options: { status?: string[]; limit?: string; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await incidentsListCommand(project, options));
+      },
+    );
+
+  incidents
+    .command('show')
+    .description('Show an incident with its details and timeline.')
+    .argument('<id>', 'incident number')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
+      report(await incidentsShowCommand(id, options));
+    });
+
+  incidents
+    .command('ack')
+    .description('Say that someone is looking into an incident.')
+    .argument('<id>', 'incident number')
+    .requiredOption('--by <person>', 'person id from people.yaml')
+    .option(...dbOption)
+    .action(async (id: string, options: { by: string; databaseUrl?: string }) => {
+      report(await incidentsAckCommand(id, options));
+    });
+
+  incidents
+    .command('resolve')
+    .description('Resolve an incident by hand; it reopens if its rule still sees the problem.')
+    .argument('<id>', 'incident number')
+    .requiredOption('--by <person>', 'person id from people.yaml')
+    .option('--note <text>', 'what was done')
+    .option(...dbOption)
+    .action(async (id: string, options: { by: string; note?: string; databaseUrl?: string }) => {
+      report(await incidentsResolveCommand(id, options));
+    });
 
   const vulnerabilities = program
     .command('vulnerabilities')

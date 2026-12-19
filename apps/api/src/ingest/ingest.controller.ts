@@ -3,6 +3,7 @@ import { type Executor, storeReading, verifyAgentToken } from '@peregrine/db';
 import { parseReading, SUPPORTED_INGEST_VERSIONS } from '@peregrine/schema';
 import type { FastifyReply } from 'fastify';
 import { ENV, type Env } from '../config/env.js';
+import { IncidentEvaluator } from '../incidents/incident-evaluator.js';
 import { DATABASE } from '../runtime/tokens.js';
 import { VulnerabilityScanner } from '../vulnerabilities/vulnerability-scanner.js';
 import { IngestError } from './ingest-errors.js';
@@ -35,6 +36,7 @@ export class IngestController {
     @Inject(DATABASE) private readonly db: Executor,
     @Inject(ENV) env: Env,
     private readonly scanner: VulnerabilityScanner,
+    private readonly incidents: IncidentEvaluator,
   ) {
     this.limiter = new RateLimiter(env.INGEST_RATE_LIMIT_PER_MINUTE);
   }
@@ -112,6 +114,7 @@ export class IngestController {
     const stored = await storeReading(this.db, agent, reading, now);
     for (const warning of warnings) this.logger.warn(warning);
     if (stored.inventory === 'updated' && stored.events > 0) this.requestScan();
+    if (stored.status === 'accepted') await this.incidents.evaluate(agent.projectId, now);
     this.logger.debug(
       `${stored.status} reading ${reading.readingId} from ${agent.projectId}/${agent.serverId}`,
     );

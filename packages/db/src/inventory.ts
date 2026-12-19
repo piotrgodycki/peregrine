@@ -6,6 +6,7 @@ import {
   type ProcessState,
   snapshotFromReading,
 } from '@peregrine/inventory';
+import { metricsFromReading } from '@peregrine/rules';
 import type { Reading } from '@peregrine/schema';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { AuthenticatedAgent } from './agent-tokens.js';
@@ -86,6 +87,7 @@ export async function applyReading(
           agentVersion: reading.agent.version,
           reportedHostname: reading.host.hostname,
           processes: snapshotFromReading(reading).processes,
+          metrics: metricsFromReading(reading, status?.lastCollectedAt),
         }
       : {}),
   };

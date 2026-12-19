@@ -15,11 +15,36 @@ rules:
     for: 10m
     severity: medium
 
+  - id: memory-high
+    type: threshold
+    metric: memory_percent
+    operator: '>'
+    value: 85
+    for: 5m
+    severity: medium
+
   - id: disk-almost-full
     type: threshold
     metric: disk_percent
     operator: '>='
     value: 90
+    severity: high
+
+  - id: replication-queue-stuck
+    description: AEM replication queue (or overdue WP-Cron events) keeps growing
+    type: threshold
+    metric: queue_size
+    operator: '>'
+    value: 100
+    for: 15m
+    severity: high
+
+  - id: errors-spike
+    type: threshold
+    metric: error_rate
+    operator: '>'
+    value: 20
+    for: 5m
     severity: high
 
   - id: known-vulnerability

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mcpFile, projectFile, rulesFile, secretName, secretRef } from '../index.js';
+import { mcpFile, peregrineFile, projectFile, rulesFile, secretName, secretRef } from '../index.js';
 
 describe('secret references', () => {
   it('accept only the ${secret:NAME} form', () => {
@@ -47,6 +47,17 @@ describe('project.yaml', () => {
 
   it('rejects unknown fields to catch typos', () => {
     expect(projectFile.safeParse({ ...minimal, onwers: {} }).success).toBe(false);
+  });
+});
+
+describe('peregrine.yaml', () => {
+  const minimal = { version: 1, organization: 'Example', roles: ['frontend'] };
+
+  it('reopens incidents that come back within a day by default', () => {
+    expect(peregrineFile.parse(minimal).incidents).toEqual({ reopenWithin: '24h' });
+    expect(
+      peregrineFile.safeParse({ ...minimal, incidents: { reopenWithin: 'a day' } }).success,
+    ).toBe(false);
   });
 });
 

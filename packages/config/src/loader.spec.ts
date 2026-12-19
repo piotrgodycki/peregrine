@@ -207,7 +207,10 @@ describe('effectiveRules', () => {
     expect(rules.map((r) => r.id)).toEqual([
       'agent-silent',
       'high-cpu',
+      'memory-high',
       'disk-almost-full',
+      'replication-queue-stuck',
+      'errors-spike',
       'known-vulnerability',
       'checkout-queue-stopped',
     ]);

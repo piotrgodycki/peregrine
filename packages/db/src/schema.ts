@@ -217,6 +217,8 @@ export const serverStatus = pgTable(
       .default(sql`'[]'::jsonb`),
     /** Set while the agent is silent. */
     silentSince: timestamp('silent_since', { withTimezone: true }),
+    /** `Metrics` of the newest reading, which threshold rules compare. */
+    metrics: jsonb('metrics'),
   },
   (t) => [
     primaryKey({ columns: [t.projectId, t.serverId] }),
@@ -314,4 +316,82 @@ export const findings = pgTable(
       .where(sql`${t.resolvedAt} is null`),
     index('findings_project_idx').on(t.projectId, t.resolvedAt),
   ],
+);
+
+/**
+ * Conditions of rules that hold now, with when they started, so a rule's `for` can be
+ * measured across readings. Replaced for a project on every evaluation.
+ */
+export const ruleConditions = pgTable(
+  'rule_conditions',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    ruleId: text('rule_id').notNull(),
+    subject: text('subject').notNull(),
+    since: timestamp('since', { withTimezone: true }).notNull(),
+    firing: boolean('firing').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.ruleId, t.subject] })],
+);
+
+/**
+ * A problem found by a rule. The project, rule and subject form its fingerprint: while
+ * an incident is not resolved, the same problem updates it instead of opening another.
+ */
+export const incidents = pgTable(
+  'incidents',
+  {
+    id: serial('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    ruleId: text('rule_id').notNull(),
+    ruleType: text('rule_type').notNull(),
+    /** What the incident is about within the rule: a server, a mount, an advisory. */
+    subject: text('subject').notNull(),
+    /** Empty for incidents about the whole project, such as a vulnerability on several servers. */
+    serverId: text('server_id'),
+    severity: text('severity').notNull(),
+    /** `open`, `acknowledged` or `resolved`. */
+    status: text('status').notNull(),
+    title: text('title').notNull(),
+    details: jsonb('details').notNull(),
+    /** Evaluations that saw the problem in a new reading or scan. */
+    occurrences: integer('occurrences').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    acknowledgedBy: text('acknowledged_by').references(() => people.id),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** Who resolved it by hand; empty when the problem cleared on its own. */
+    resolvedBy: text('resolved_by').references(() => people.id),
+    /** `cleared`, `manual` or `rule-removed`. */
+    resolution: text('resolution'),
+    reopenCount: integer('reopen_count').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('incidents_unresolved_idx')
+      .on(t.projectId, t.ruleId, t.subject)
+      .where(sql`${t.status} <> 'resolved'`),
+    index('incidents_project_status_idx').on(t.projectId, t.status),
+  ],
+);
+
+/** What happened to an incident, in order: opened, updated, acknowledged, resolved, reopened. */
+export const incidentEvents = pgTable(
+  'incident_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    incidentId: integer('incident_id')
+      .notNull()
+      .references(() => incidents.id),
+    type: text('type').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    /** The person, for acknowledgements and manual resolutions. */
+    personId: text('person_id').references(() => people.id),
+    details: jsonb('details').notNull(),
+  },
+  (t) => [index('incident_events_incident_idx').on(t.incidentId, t.occurredAt)],
 );

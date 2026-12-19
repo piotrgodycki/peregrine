@@ -145,6 +145,9 @@ importers:
       '@peregrine/inventory':
         specifier: workspace:*
         version: link:../inventory
+      '@peregrine/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../schema
@@ -169,6 +172,12 @@ importers:
         version: 0.31.11
 
   packages/inventory:
+    dependencies:
+      '@peregrine/schema':
+        specifier: workspace:*
+        version: link:../schema
+
+  packages/rules:
     dependencies:
       '@peregrine/schema':
         specifier: workspace:*
