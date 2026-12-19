@@ -110,12 +110,10 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
     async queryBatch(queries) {
       const results: VulnerabilityRef[][] = [];
       for (let i = 0; i < queries.length; i += batchSize) {
-        const chunk = queries
-          .slice(i, i + batchSize)
-          .map((q): WireQuery => ({
-            package: { ecosystem: q.ecosystem, name: q.name },
-            version: q.version,
-          }));
+        const chunk = queries.slice(i, i + batchSize).map((q): WireQuery => ({
+          package: { ecosystem: q.ecosystem, name: q.name },
+          version: q.version,
+        }));
         results.push(...(await queryChunk(chunk)));
       }
       return results;
