@@ -111,6 +111,9 @@ importers:
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../schema
+      '@peregrine/vulnerabilities':
+        specifier: workspace:*
+        version: link:../vulnerabilities
       commander:
         specifier: ^15.1.0
         version: 15.1.0
