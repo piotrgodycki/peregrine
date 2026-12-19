@@ -10,6 +10,7 @@ COPY packages/cli/package.json packages/cli/
 COPY packages/config/package.json packages/config/
 COPY packages/db/package.json packages/db/
 COPY packages/inventory/package.json packages/inventory/
+COPY packages/vulnerabilities/package.json packages/vulnerabilities/
 COPY packages/simulator/package.json packages/simulator/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./

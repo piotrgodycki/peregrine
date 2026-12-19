@@ -14,6 +14,10 @@ import {
 } from './commands/inventory.js';
 import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
+import {
+  vulnerabilitiesListCommand,
+  vulnerabilitiesScanCommand,
+} from './commands/vulnerabilities.js';
 
 export const CLI_VERSION = '0.0.0';
 
@@ -21,7 +25,7 @@ export const CLI_VERSION = '0.0.0';
 export function buildProgram(): Command {
   const program = new Command('peregrine')
     .description(
-      'Validate and plan Peregrine configuration, manage agent tokens and query the inventory.',
+      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory and its vulnerabilities.',
     )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
@@ -219,6 +223,44 @@ export function buildProgram(): Command {
         },
       ) => {
         report(await eventsCommand(project, options));
+      },
+    );
+
+  const vulnerabilities = program
+    .command('vulnerabilities')
+    .description('Known vulnerabilities in the inventory, from OSV (GitHub Advisories included).');
+
+  vulnerabilities
+    .command('list')
+    .description('List open findings, most severe first.')
+    .argument('[project]', 'only this project')
+    .option('--severity <level>', 'only this severity or higher: critical, high, medium or low')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        project: string | undefined,
+        options: { severity?: string; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await vulnerabilitiesListCommand(project, options));
+      },
+    );
+
+  vulnerabilities
+    .command('scan')
+    .description('Check the whole inventory against OSV now, as the scheduled job does.')
+    .option('--osv-url <url>', 'OSV API (default: $OSV_API_URL or https://api.osv.dev/)')
+    .option('--cache-ttl <duration>', 'reuse answers checked within this time, e.g. 12h')
+    .option(...dbOption)
+    .option('--json', 'print the summary as JSON')
+    .action(
+      async (options: {
+        osvUrl?: string;
+        cacheTtl?: string;
+        databaseUrl?: string;
+        json?: boolean;
+      }) => {
+        report(await vulnerabilitiesScanCommand(options));
       },
     );
 

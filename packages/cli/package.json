@@ -2,7 +2,7 @@
   "name": "@peregrine/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "Command-line tool for validating and planning Peregrine configuration.",
+  "description": "Command-line tool for Peregrine: configuration, agent tokens, inventory and vulnerabilities.",
   "type": "module",
   "bin": {
     "peregrine": "./dist/main.js"
@@ -19,6 +19,7 @@
     "@peregrine/config": "workspace:*",
     "@peregrine/db": "workspace:*",
     "@peregrine/schema": "workspace:*",
+    "@peregrine/vulnerabilities": "workspace:*",
     "commander": "^15.1.0"
   },
   "devDependencies": {

@@ -23,6 +23,14 @@ export interface InventoryUpdate {
 
 type NewEvent = typeof events.$inferInsert;
 
+/** Every event type the central service records. */
+export type EventType =
+  | InventoryEvent['type']
+  | 'agent.silent'
+  | 'agent.resumed'
+  | 'vulnerability.found'
+  | 'vulnerability.resolved';
+
 /**
  * Applies an accepted reading to the server's inventory and status, and records the
  * events found on the way. Runs inside the transaction that stored the reading.
@@ -102,7 +110,7 @@ export function event(
   agent: Pick<AuthenticatedAgent, 'projectId' | 'serverId'>,
   occurredAt: Date,
   readingId: string | null,
-  type: InventoryEvent['type'] | 'agent.silent' | 'agent.resumed',
+  type: EventType,
   details: object,
 ): NewEvent {
   return {

@@ -38,18 +38,20 @@ advisory's own version ranges.
 
 ## Events
 
-| Event                       | When                                                                 |
-| --------------------------- | -------------------------------------------------------------------- |
-| `agent.first_reading`       | The first reading of a server (one event, not one per component)     |
-| `component.added`           | A component or runtime appeared                                      |
-| `component.removed`         | A component or runtime disappeared                                   |
-| `component.version_changed` | Its version changed; `direction` is `upgrade` or `downgrade`         |
-| `process.stopped`           | A process was running and is now `stopped`, `failed` or `restarting` |
-| `process.recovered`         | A process that was not running is running again                      |
-| `process.missing`           | A process is no longer in the reading                                |
-| `process.restarted`         | A running process has a higher restart count than before             |
-| `agent.silent`              | No reading arrived for the project's silence threshold               |
-| `agent.resumed`             | A reading arrived from a server marked silent                        |
+| Event                       | When                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `agent.first_reading`       | The first reading of a server (one event, not one per component)                  |
+| `component.added`           | A component or runtime appeared                                                   |
+| `component.removed`         | A component or runtime disappeared                                                |
+| `component.version_changed` | Its version changed; `direction` is `upgrade` or `downgrade`                      |
+| `process.stopped`           | A process was running and is now `stopped`, `failed` or `restarting`              |
+| `process.recovered`         | A process that was not running is running again                                   |
+| `process.missing`           | A process is no longer in the reading                                             |
+| `process.restarted`         | A running process has a higher restart count than before                          |
+| `agent.silent`              | No reading arrived for the project's silence threshold                            |
+| `agent.resumed`             | A reading arrived from a server marked silent                                     |
+| `vulnerability.found`       | A component is affected by an advisory, see [vulnerabilities](vulnerabilities.md) |
+| `vulnerability.resolved`    | A finding was resolved by an upgrade, a removal or a corrected advisory           |
 
 Events found in a reading carry its `collectedAt` time and `readingId`.
 

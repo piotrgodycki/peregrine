@@ -26,6 +26,7 @@ describe('silent agents', () => {
       LOG_LEVEL: 'fatal',
       DATABASE_URL: 'postgresql://peregrine:peregrine@localhost:5432/peregrine',
       REDIS_URL: 'redis://localhost:6379',
+      JOBS_ENABLED: 'false',
       CONFIG_DIR: EXAMPLE,
       AGENT_SILENCE_CHECK_SECONDS: '0',
     });

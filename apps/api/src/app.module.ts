@@ -1,11 +1,13 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import { createOsvClient } from '@peregrine/vulnerabilities';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { IngestModule } from './ingest/ingest.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import type { Runtime } from './runtime/prepare.js';
-import { DATABASE, PEREGRINE_CONFIG } from './runtime/tokens.js';
+import { DATABASE, OSV_CLIENT, PEREGRINE_CONFIG } from './runtime/tokens.js';
+import { VulnerabilitiesModule } from './vulnerabilities/vulnerabilities.module.js';
 
 @Module({})
 export class AppModule {
@@ -13,13 +15,17 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [ConfigModule.forRoot(env), IngestModule, InventoryModule],
+      imports: [ConfigModule.forRoot(env), IngestModule, InventoryModule, VulnerabilitiesModule],
       controllers: [HealthController],
       providers: [
         { provide: DATABASE, useValue: runtime.db },
         { provide: PEREGRINE_CONFIG, useValue: runtime.config },
+        {
+          provide: OSV_CLIENT,
+          useValue: runtime.osv ?? createOsvClient({ baseUrl: env.OSV_API_URL }),
+        },
       ],
-      exports: [DATABASE, PEREGRINE_CONFIG],
+      exports: [DATABASE, PEREGRINE_CONFIG, OSV_CLIENT],
     };
   }
 }

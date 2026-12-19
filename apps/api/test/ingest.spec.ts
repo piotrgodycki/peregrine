@@ -29,6 +29,7 @@ async function start(overrides: Record<string, string> = {}) {
     LOG_LEVEL: 'fatal',
     DATABASE_URL: 'postgresql://peregrine:peregrine@localhost:5432/peregrine',
     REDIS_URL: 'redis://localhost:6379',
+    JOBS_ENABLED: 'false',
     CONFIG_DIR: EXAMPLE,
     ...overrides,
   });

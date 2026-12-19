@@ -41,13 +41,13 @@ const TRANSITIVE: [string, string][] = [
 /**
  * Versions with published advisories, used by the `vulnerable` scenario so that the
  * vulnerability step has something to find: next 14.1.0 (GHSA-fr5h-rqp8-mj6g, SSRF
- * in Server Actions), lodash 4.17.20 (CVE-2021-23337) and axios 1.6.0 (CVE-2023-45857).
+ * in Server Actions), lodash 4.17.20 (CVE-2021-23337) and axios 1.5.1 (CVE-2023-45857, fixed in 1.6.0).
  */
 const VULNERABLE: Record<string, string> = {
   next: '14.1.0',
   '@next/env': '14.1.0',
   lodash: '4.17.20',
-  axios: '1.6.0',
+  axios: '1.5.1',
 };
 
 export const nodeProfile: Profile = {

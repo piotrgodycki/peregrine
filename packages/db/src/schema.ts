@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -250,5 +251,67 @@ export const events = pgTable(
     }),
     index('events_server_occurred_idx').on(t.projectId, t.serverId, t.occurredAt),
     index('events_type_occurred_idx').on(t.type, t.occurredAt),
+  ],
+);
+
+/** When each package version was last checked against OSV, and what was found. */
+export const vulnerabilityChecks = pgTable('vulnerability_checks', {
+  /** Versioned PURL of the component, e.g. `pkg:npm/next@14.1.0`. */
+  purl: text('purl').primaryKey(),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+  advisoryIds: text('advisory_ids').array().notNull(),
+});
+
+/** Advisories referenced by checks, refreshed when OSV reports a newer `modified`. */
+export const advisories = pgTable('advisories', {
+  id: text('id').primaryKey(),
+  aliases: text('aliases').array().notNull(),
+  summary: text('summary').notNull(),
+  severity: text('severity').notNull(),
+  cvssScore: doublePrecision('cvss_score'),
+  url: text('url').notNull(),
+  /** Kept as OSV sends it, to compare with `modified` in query results. */
+  modified: text('modified').notNull(),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  /** The parsed advisory, with affected packages and fixed versions. */
+  details: jsonb('details').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull(),
+});
+
+/**
+ * A component on a server affected by an advisory. A finding stays open while the
+ * component is affected and is resolved, not deleted, when it no longer is.
+ */
+export const findings = pgTable(
+  'findings',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    projectId: text('project_id').notNull(),
+    serverId: text('server_id').notNull(),
+    ecosystem: text('ecosystem').notNull(),
+    name: text('name').notNull(),
+    location: text('location').notNull(),
+    version: text('version').notNull(),
+    purl: text('purl').notNull(),
+    advisoryId: text('advisory_id')
+      .notNull()
+      .references(() => advisories.id),
+    severity: text('severity').notNull(),
+    fixedVersions: text('fixed_versions').array().notNull(),
+    firstFoundAt: timestamp('first_found_at', { withTimezone: true }).notNull(),
+    lastConfirmedAt: timestamp('last_confirmed_at', { withTimezone: true }).notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** `upgraded`, `removed` or `no-longer-affected`. */
+    resolution: text('resolution'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId, t.serverId],
+      foreignColumns: [servers.projectId, servers.id],
+    }),
+    uniqueIndex('findings_open_idx')
+      .on(t.projectId, t.serverId, t.ecosystem, t.name, t.location, t.advisoryId)
+      .where(sql`${t.resolvedAt} is null`),
+    index('findings_project_idx').on(t.projectId, t.resolvedAt),
   ],
 );

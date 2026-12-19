@@ -184,6 +184,12 @@ export function describeEvent({ type, details }: Pick<EventRow, 'type' | 'detail
       const restarts = d.restarts as { from: number; to: number } | undefined;
       return `${text('process')} restarted ${(restarts?.to ?? 0) - (restarts?.from ?? 0)} time(s)`;
     }
+    case 'vulnerability.found':
+      return `${text('name')} ${text('version')}: ${text('advisoryId')} (${text('severity')})`;
+    case 'vulnerability.resolved': {
+      const newVersion = text('newVersion');
+      return `${text('name')} ${text('version')}: ${text('advisoryId')} ${text('resolution')}${newVersion ? ` to ${newVersion}` : ''}`;
+    }
     default:
       return JSON.stringify(details);
   }
