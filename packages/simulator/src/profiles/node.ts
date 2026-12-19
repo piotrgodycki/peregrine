@@ -147,6 +147,12 @@ export const nodeProfile: Profile = {
           ),
         },
         { name: 'nginx', manager: 'systemd', status: 'running', pid: 912 },
+        {
+          name: 'checkout-worker',
+          manager: 'pm2',
+          status: down ? 'failed' : 'running',
+          ...(down ? {} : { pid: 2188 }),
+        },
       ],
       checks: [
         check(ctx, 'storefront', `https://${ctx.hostname}/`, {
