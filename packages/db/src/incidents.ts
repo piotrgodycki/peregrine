@@ -253,7 +253,8 @@ async function open(
       title: o.title,
       details: o.details,
       occurrences: 1,
-      openedAt: now,
+      // When the condition was seen firing, which a late or backfilled reading puts in the past.
+      openedAt: o.observedAt,
       lastSeenAt: o.observedAt,
     })
     .returning();
