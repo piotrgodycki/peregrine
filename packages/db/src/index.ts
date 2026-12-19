@@ -57,3 +57,16 @@ export {
   type ScanSummary,
   scanVulnerabilities,
 } from './vulnerabilities.js';
+export {
+  acknowledgeIncident,
+  evaluateProject,
+  type EvaluationSummary,
+  getIncident,
+  IncidentError,
+  type IncidentEventRow,
+  type IncidentFilter,
+  type IncidentRow,
+  type IncidentStatus,
+  listIncidents,
+  resolveIncident,
+} from './incidents.js';
