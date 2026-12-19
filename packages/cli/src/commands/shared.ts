@@ -1,4 +1,4 @@
-import { AgentTokenError, connect, type Executor } from '@peregrine/db';
+import { AgentTokenError, connect, type Executor, IncidentError } from '@peregrine/db';
 
 export interface DatabaseOptions {
   databaseUrl?: string;
@@ -33,7 +33,8 @@ export async function withDatabase(
   try {
     return await run(connection.db);
   } catch (error) {
-    if (error instanceof AgentTokenError) return { ok: false, output: `✗ ${error.message}` };
+    if (error instanceof AgentTokenError || error instanceof IncidentError)
+      return { ok: false, output: `✗ ${error.message}` };
     throw error;
   } finally {
     await connection.close();
