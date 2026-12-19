@@ -36,3 +36,15 @@ export {
 export { storeReading, type StoredReading } from './readings.js';
 export { applyReading, type InventoryUpdate } from './inventory.js';
 export { detectSilentAgents, type SilentServer } from './silence.js';
+export {
+  type EventFilter,
+  type EventRow,
+  type FindFilter,
+  findComponents,
+  type InventoryFilter,
+  type InventoryRow,
+  listEvents,
+  listInventory,
+  listServers,
+  type ServerOverview,
+} from './queries.js';
