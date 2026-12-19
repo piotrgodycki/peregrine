@@ -174,6 +174,12 @@ importers:
         specifier: ^15.1.0
         version: 15.1.0
 
+  packages/vulnerabilities:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
 packages:
 
   '@borewit/text-codec@0.2.3':

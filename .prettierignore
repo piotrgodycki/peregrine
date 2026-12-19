@@ -3,3 +3,4 @@ coverage
 pnpm-lock.yaml
 packages/schema/json-schema
 packages/db/drizzle
+**/fixtures
