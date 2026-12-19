@@ -81,7 +81,7 @@ Incident:  #1 checkout-worker is failed on web-2
 Severity:  critical
 Project:   Shop frontend (shop-frontend/web-2)
 Rule:      checkout-queue-stopped
-Opened:    2026-12-19T23:35:32Z
+Opened:    2026-12-19T23:37:32Z
 Last seen: 2026-12-19T23:37:32Z (1× in total)
 
 Details:
