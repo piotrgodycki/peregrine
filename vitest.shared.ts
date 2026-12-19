@@ -15,3 +15,9 @@ export const workspaceAliases = {
     new URL('./packages/simulator/src/index.ts', import.meta.url),
   ),
 };
+
+/**
+ * Tests on PGlite start a Postgres in WebAssembly and run every migration; with all
+ * packages testing in parallel that can take longer than Vitest's 5 s default.
+ */
+export const databaseTestTimeouts = { testTimeout: 30_000, hookTimeout: 30_000 };
