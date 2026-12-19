@@ -109,11 +109,22 @@
     },
     "notifications": {
       "default": {
+        "minSeverity": "medium",
         "emailFallbackFrom": "critical",
         "cooldown": "1h"
       },
       "type": "object",
       "properties": {
+        "minSeverity": {
+          "default": "medium",
+          "type": "string",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
         "emailFallbackFrom": {
           "default": "critical",
           "type": "string",

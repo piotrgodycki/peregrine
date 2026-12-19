@@ -7,6 +7,7 @@ rules:
     type: process
     process: checkout-worker
     severity: critical
+    notify: [devops]
 
 # Changes to the defaults from the root rules.yaml.
 overrides:
