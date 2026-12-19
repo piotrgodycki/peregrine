@@ -5,6 +5,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { LoadedConfig } from '@peregrine/config';
 import { createAgentToken, listNotifications, MIGRATIONS_FOLDER, schema } from '@peregrine/db';
 import { Simulation } from '@peregrine/simulator';
+import type { OsvClient } from '@peregrine/vulnerabilities';
 import { Queue } from 'bullmq';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -46,6 +47,8 @@ describe('email notifications', () => {
     smtp = new SMTPServer({
       authOptional: true,
       disabledCommands: ['STARTTLS'],
+      // Closing waits for open connections at most this long.
+      closeTimeout: 1000,
       onAuth(auth, _session, callback) {
         callback(null, { user: `${auth.username}:${auth.password ?? ''}` });
       },
@@ -90,7 +93,12 @@ describe('email notifications', () => {
       },
     };
     await syncConfig(db, config, undefined, silent);
-    app = await createApp(env, { db, config });
+    // The scheduled vulnerability scan also runs; it must not reach the real OSV.
+    const osv: OsvClient = {
+      queryBatch: (queries) => Promise.resolve(queries.map(() => [])),
+      getAdvisory: (id) => Promise.reject(new Error(`no ${id}`)),
+    };
+    app = await createApp(env, { db, config, osv });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
