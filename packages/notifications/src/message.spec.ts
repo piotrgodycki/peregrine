@@ -20,7 +20,7 @@ describe('renderIncidentMessage', () => {
     const { subject, text } = renderIncidentMessage('opened', incident);
 
     expect(subject).toBe(
-      '[Peregrine] CRITICAL · shop-frontend · checkout-worker is failed on web-2',
+      '[Peregrine] [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
     );
     expect(text).toBe(
       [
@@ -47,14 +47,14 @@ describe('renderIncidentMessage', () => {
   });
 
   it('says when an incident came back, got worse or was resolved', () => {
-    expect(renderIncidentMessage('reopened', incident).subject).toContain('Reopened, CRITICAL');
+    expect(renderIncidentMessage('reopened', incident).subject).toContain('[REOPENED CRITICAL]');
     const escalated = renderIncidentMessage('escalated', { ...incident, previousSeverity: 'high' });
-    expect(escalated.subject).toContain('Now CRITICAL');
+    expect(escalated.subject).toContain('[NOW CRITICAL]');
     expect(escalated.text).toContain('went from high to critical');
 
     const resolved = renderIncidentMessage('resolved', { ...incident, resolution: 'cleared' });
     expect(resolved.subject).toBe(
-      '[Peregrine] Resolved · shop-frontend · checkout-worker is failed on web-2',
+      '[Peregrine] [RESOLVED] shop-frontend: checkout-worker is failed on web-2',
     );
     expect(resolved.text).toContain('was resolved. The rule no longer sees the problem.');
     expect(resolved.text).not.toContain('Take it:');

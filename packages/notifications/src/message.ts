@@ -26,9 +26,9 @@ export interface MessageContent {
 
 const HEADLINE: Record<NotificationKind, (i: IncidentSnapshot) => string> = {
   opened: (i) => i.severity.toUpperCase(),
-  reopened: (i) => `Reopened, ${i.severity.toUpperCase()}`,
-  escalated: (i) => `Now ${i.severity.toUpperCase()}`,
-  resolved: () => 'Resolved',
+  reopened: (i) => `REOPENED ${i.severity.toUpperCase()}`,
+  escalated: (i) => `NOW ${i.severity.toUpperCase()}`,
+  resolved: () => 'RESOLVED',
 };
 
 const RESOLUTION: Record<string, string> = {
@@ -45,7 +45,8 @@ export function renderIncidentMessage(
   const where = incident.serverId
     ? `${incident.projectId}/${incident.serverId}`
     : incident.projectId;
-  const subject = `[Peregrine] ${HEADLINE[kind](incident)} · ${incident.projectId} · ${incident.title}`;
+  // ASCII only, so mail clients show the subject as is rather than encoded.
+  const subject = `[Peregrine] [${HEADLINE[kind](incident)}] ${incident.projectId}: ${incident.title}`;
 
   const lines = [intro(kind, incident), ''];
   lines.push(

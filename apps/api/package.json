@@ -17,6 +17,7 @@
     "@nestjs/platform-fastify": "^12.7.2",
     "@peregrine/config": "workspace:*",
     "@peregrine/db": "workspace:*",
+    "@peregrine/notifications": "workspace:*",
     "@peregrine/schema": "workspace:*",
     "@peregrine/vulnerabilities": "workspace:*",
     "bullmq": "^6.9.0",
@@ -33,6 +34,8 @@
     "@peregrine/simulator": "workspace:*",
     "@swc-node/register": "^1.10.0",
     "@swc/core": "^1.16.31",
+    "@types/smtp-server": "3.5.13",
+    "smtp-server": "3.22.0",
     "unplugin-swc": "^2.0.0"
   }
 }

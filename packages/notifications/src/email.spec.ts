@@ -70,7 +70,7 @@ describe('createEmailChannel', () => {
     await channel.send({
       to: ['tomasz@example.com'],
       cc: ['aem-team@example.com'],
-      subject: '[Peregrine] CRITICAL · shop-frontend · checkout-worker is failed on web-2',
+      subject: '[Peregrine] [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
       text: 'A critical incident was opened.',
     });
     await channel.close?.();

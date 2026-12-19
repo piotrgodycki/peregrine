@@ -53,6 +53,9 @@ importers:
       '@peregrine/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@peregrine/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -96,6 +99,12 @@ importers:
       '@swc/core':
         specifier: ^1.16.31
         version: 1.16.31
+      '@types/smtp-server':
+        specifier: 3.5.13
+        version: 3.5.13
+      smtp-server:
+        specifier: 3.22.0
+        version: 3.22.0
       unplugin-swc:
         specifier: ^2.0.0
         version: 2.0.0(@swc/core@1.16.31)(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))

@@ -84,7 +84,7 @@ describe('enqueueNotifications', () => {
         status: 'pending',
         attempts: 0,
         nextAttemptAt: minute(2),
-        subject: '[Peregrine] CRITICAL · shop-frontend · checkout-worker is failed on web-2',
+        subject: '[Peregrine] [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
       },
     ]);
     expect(outbox[0]?.body).toContain('Look at it: peregrine incidents show 1');
@@ -163,7 +163,7 @@ describe('enqueueNotifications', () => {
 
     const [escalated] = await listNotifications(db);
     expect(escalated?.kind).toBe('escalated');
-    expect(escalated?.subject).toContain('Now CRITICAL');
+    expect(escalated?.subject).toContain('[NOW CRITICAL]');
     expect(escalated?.body).toContain('went from medium to critical');
   });
 
