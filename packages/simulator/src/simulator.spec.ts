@@ -177,6 +177,26 @@ describe('runSimulator', () => {
     });
   });
 
+  it('backfills readings an interval apart, ending now, without waiting', async () => {
+    const out = io();
+    let slept = 0;
+    out.sleep = () => {
+      slept++;
+      return Promise.resolve();
+    };
+
+    expect(await runSimulator({ ...base, count: '3', dryRun: true, backfill: true }, {}, out)).toBe(
+      0,
+    );
+    expect(out.lines.map((l) => (JSON.parse(l) as { collectedAt: string }).collectedAt)).toEqual([
+      '2026-12-18T09:58:00.000Z',
+      '2026-12-18T09:59:00.000Z',
+      '2026-12-18T10:00:00.000Z',
+    ]);
+    expect(slept).toBe(0);
+    expect(await runSimulator({ ...base, count: '0', backfill: true }, {}, io())).toBe(1);
+  });
+
   it('sends readings with the token from the environment', async () => {
     const out = io();
 
