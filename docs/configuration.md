@@ -63,7 +63,16 @@ overrides:
 
 Rule types: `threshold`, `heartbeat`, `process`, `vulnerability` and `cost`. An override
 may change `severity`, `enabled` and the fields of its rule type, such as `value` and `for`
-for a threshold.
+for a threshold. See [incidents](incidents.md) for what each rule checks.
+
+A resolved incident whose problem comes back within `incidents.reopenWithin` is reopened
+instead of a new one being opened:
+
+```yaml
+# peregrine.yaml
+incidents:
+  reopenWithin: 24h # default
+```
 
 ## Validation
 

@@ -8,8 +8,8 @@ each incident to the person who owns the project.
 > **Status:** early development. The pieces below are being built step by step;
 > today there is the service skeleton, the configuration format with its validator,
 > the database with configuration sync, ingest of agent readings with an agent
-> simulator, the inventory with events derived from readings, and vulnerability
-> findings from OSV.
+> simulator, the inventory with events derived from readings, vulnerability
+> findings from OSV, and incidents opened by rules.
 
 ## How it works
 
@@ -23,15 +23,16 @@ each incident to the person who owns the project.
 
 ## Repository layout
 
-| Path                       | Contents                                                                 |
-| -------------------------- | ------------------------------------------------------------------------ |
-| `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                          |
-| `packages/schema`          | Shared contracts: configuration format and agent reading                 |
-| `packages/config`          | Loading and validating a configuration repository                        |
-| `packages/db`              | Database schema, migrations, configuration sync, agent tokens            |
-| `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                              |
-| `packages/cli`             | `peregrine` CLI: configuration, agent tokens, inventory, vulnerabilities |
-| `packages/simulator`       | `peregrine-simulator`: sends readings as a Node, AEM or WP agent         |
+| Path                       | Contents                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                               |
+| `packages/schema`          | Shared contracts: configuration format and agent reading                      |
+| `packages/config`          | Loading and validating a configuration repository                             |
+| `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
+| `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents         |
+| `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                   |
+| `packages/cli`             | `peregrine` CLI: configuration, tokens, inventory, vulnerabilities, incidents |
+| `packages/simulator`       | `peregrine-simulator`: sends readings as a Node, AEM or WP agent              |
 
 ## Quick start
 
@@ -96,6 +97,16 @@ node packages/cli/dist/main.js vulnerabilities scan
 ```
 
 See [docs/vulnerabilities.md](docs/vulnerabilities.md) for sources, severity and jobs.
+
+Rules from the configuration turn readings, silent agents and findings into incidents,
+one per problem however often it is reported:
+
+```sh
+node packages/cli/dist/main.js incidents list
+node packages/cli/dist/main.js incidents ack 3 --by anna
+```
+
+See [docs/incidents.md](docs/incidents.md) for rule types, metrics and the incident lifecycle.
 
 ## Development
 
