@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
+  boolean,
   foreignKey,
   index,
   integer,
@@ -159,5 +160,95 @@ export const readings = pgTable(
     }),
     uniqueIndex('readings_server_reading_idx').on(t.projectId, t.serverId, t.readingId),
     index('readings_server_collected_idx').on(t.projectId, t.serverId, t.collectedAt),
+  ],
+);
+
+/**
+ * Current components and runtimes of each server, from its newest reading. A row is
+ * replaced when the version changes and deleted when the component disappears; the
+ * events table keeps the history.
+ */
+export const inventoryComponents = pgTable(
+  'inventory_components',
+  {
+    projectId: text('project_id').notNull(),
+    serverId: text('server_id').notNull(),
+    /** A reading's component ecosystem, or `runtime`. */
+    ecosystem: text('ecosystem').notNull(),
+    name: text('name').notNull(),
+    /** Empty when the agent did not say where the component was found. */
+    location: text('location').notNull().default(''),
+    version: text('version').notNull(),
+    purl: text('purl').notNull(),
+    direct: boolean('direct'),
+    active: boolean('active'),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
+    versionChangedAt: timestamp('version_changed_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.serverId, t.ecosystem, t.name, t.location] }),
+    foreignKey({
+      columns: [t.projectId, t.serverId],
+      foreignColumns: [servers.projectId, servers.id],
+    }),
+    index('inventory_components_name_idx').on(t.name),
+  ],
+);
+
+/** What the central service knows about each reporting server right now. */
+export const serverStatus = pgTable(
+  'server_status',
+  {
+    projectId: text('project_id').notNull(),
+    serverId: text('server_id').notNull(),
+    lastReadingId: uuid('last_reading_id').notNull(),
+    /** `collectedAt` of the newest reading, which the inventory reflects. */
+    lastCollectedAt: timestamp('last_collected_at', { withTimezone: true }).notNull(),
+    /** When any reading last arrived; silence is measured from here, not the agent's clock. */
+    lastReceivedAt: timestamp('last_received_at', { withTimezone: true }).notNull(),
+    agentName: text('agent_name').notNull(),
+    agentVersion: text('agent_version').notNull(),
+    reportedHostname: text('reported_hostname').notNull(),
+    /** Processes from the newest reading, compared with the next one. */
+    processes: jsonb('processes')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Set while the agent is silent. */
+    silentSince: timestamp('silent_since', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.serverId] }),
+    foreignKey({
+      columns: [t.projectId, t.serverId],
+      foreignColumns: [servers.projectId, servers.id],
+    }),
+  ],
+);
+
+/**
+ * Facts derived from readings: a version changed, a process stopped, an agent went
+ * silent. Rules (step 7) turn them into incidents.
+ */
+export const events = pgTable(
+  'events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    projectId: text('project_id').notNull(),
+    serverId: text('server_id').notNull(),
+    type: text('type').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    /** The reading that showed the change; empty for events found without one (silence). */
+    readingId: uuid('reading_id'),
+    details: jsonb('details').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId, t.serverId],
+      foreignColumns: [servers.projectId, servers.id],
+    }),
+    index('events_server_occurred_idx').on(t.projectId, t.serverId, t.occurredAt),
+    index('events_type_occurred_idx').on(t.type, t.occurredAt),
   ],
 );

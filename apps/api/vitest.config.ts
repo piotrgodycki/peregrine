@@ -1,6 +1,6 @@
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
-import { workspaceAliases } from '../../vitest.shared.js';
+import { databaseTestTimeouts, workspaceAliases } from '../../vitest.shared.js';
 
 export default defineConfig({
   // SWC emits decorator metadata, which NestJS dependency injection relies on.
@@ -9,6 +9,7 @@ export default defineConfig({
     alias: workspaceAliases,
   },
   test: {
+    ...databaseTestTimeouts,
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
   },
 });

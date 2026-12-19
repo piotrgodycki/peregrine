@@ -33,3 +33,12 @@ export type Severity = z.infer<typeof severity>;
 export const duration = z
   .string()
   .regex(/^[1-9][0-9]*(s|m|h|d)$/, 'use a duration like 30s, 5m, 2h or 7d');
+
+const DURATION_UNITS = { s: 1, m: 60, h: 3600, d: 86_400 } as const;
+
+/** Seconds in a duration such as `15m`; throws on anything `duration` would reject. */
+export function durationSeconds(value: string): number {
+  const match = /^([1-9][0-9]*)(s|m|h|d)$/.exec(value);
+  if (!match) throw new Error(`Invalid duration "${value}"`);
+  return Number(match[1]) * DURATION_UNITS[match[2] as keyof typeof DURATION_UNITS];
+}

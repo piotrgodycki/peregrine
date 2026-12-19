@@ -13,6 +13,8 @@ const envSchema = z.object({
   CONFIG_COMMIT: z.string().min(1).optional(),
   /** Readings one agent token may send per minute; agents send one a minute by default. */
   INGEST_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  /** How often to look for agents that went silent, in seconds; 0 turns the check off. */
+  AGENT_SILENCE_CHECK_SECONDS: z.coerce.number().int().min(0).default(60),
   /** Largest request body accepted, in bytes. A reading with every npm package of a large app fits in 5 MB. */
   INGEST_MAX_BODY_BYTES: z.coerce
     .number()

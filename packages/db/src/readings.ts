@@ -2,6 +2,7 @@ import type { Reading } from '@peregrine/schema';
 import { and, eq } from 'drizzle-orm';
 import type { AuthenticatedAgent } from './agent-tokens.js';
 import type { Executor } from './database.js';
+import { applyReading, type InventoryUpdate } from './inventory.js';
 import { agentTokens, readings } from './schema.js';
 
 export interface StoredReading {
@@ -9,11 +10,15 @@ export interface StoredReading {
   status: 'accepted' | 'duplicate';
   readingId: string;
   receivedAt: Date;
+  /** `unchanged` for a duplicate, which is not applied again. */
+  inventory: InventoryUpdate['inventory'] | 'unchanged';
+  events: number;
 }
 
 /**
  * Stores a validated reading for the server the agent authenticated as, once per
- * `readingId`, and records when the token was last used.
+ * `readingId`, applies it to the server's inventory and records when the token was
+ * last used.
  */
 export async function storeReading(
   db: Executor,
@@ -43,8 +48,15 @@ export async function storeReading(
     await tx.update(agentTokens).set({ lastUsedAt: now }).where(eq(agentTokens.id, agent.tokenId));
 
     const [row] = inserted;
-    if (row)
-      return { status: 'accepted', readingId: reading.readingId, receivedAt: row.receivedAt };
+    if (row) {
+      const update = await applyReading(tx, agent, reading, now);
+      return {
+        status: 'accepted',
+        readingId: reading.readingId,
+        receivedAt: row.receivedAt,
+        ...update,
+      };
+    }
 
     const [existing] = await tx
       .select({ receivedAt: readings.receivedAt })
@@ -61,6 +73,8 @@ export async function storeReading(
       status: 'duplicate',
       readingId: reading.readingId,
       receivedAt: existing?.receivedAt ?? now,
+      inventory: 'unchanged',
+      events: 0,
     };
   });
 }

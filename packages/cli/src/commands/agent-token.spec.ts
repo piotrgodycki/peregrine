@@ -6,12 +6,12 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   parseDuration,
-  type TokenDependencies,
   tokenCreateCommand,
   tokenListCommand,
   tokenRevokeCommand,
   tokenRotateCommand,
 } from './agent-token.js';
+import type { DatabaseDependencies } from './shared.js';
 
 const EXAMPLE = new URL('../../../../examples/config', import.meta.url).pathname;
 const NOW = new Date('2026-12-18T10:00:00Z');
@@ -19,7 +19,7 @@ const opts = { databaseUrl: 'postgres://test' };
 
 let client: PGlite;
 let db: PgliteDatabase<typeof schema>;
-let deps: TokenDependencies;
+let deps: DatabaseDependencies;
 
 beforeEach(async () => {
   client = new PGlite();

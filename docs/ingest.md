@@ -3,7 +3,8 @@
 Agents send the central service a **reading** about once a minute: a snapshot of one
 server with its host metrics, runtimes, component versions, processes, HTTP checks,
 grouped log errors and platform details (AEM, WordPress, Node.js). Readings are stored
-as received; later steps derive the inventory, events and incidents from them.
+as received, and each one updates the server's inventory and events
+([inventory.md](inventory.md)).
 
 ## Agent tokens
 

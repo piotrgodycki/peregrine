@@ -1,30 +1,19 @@
 import {
-  AgentTokenError,
   type AgentTokenInfo,
-  connect,
   createAgentToken,
-  type Executor,
   listAgentTokens,
   revokeAgentToken,
   rotateAgentToken,
 } from '@peregrine/db';
-
-export interface DatabaseOptions {
-  databaseUrl?: string;
-  json?: boolean;
-}
-
-export interface CommandOutcome {
-  ok: boolean;
-  output: string;
-}
-
-export interface TokenDependencies {
-  openDatabase(url: string): { db: Executor; close: () => Promise<void> };
-  now(): Date;
-}
-
-const defaultDependencies: TokenDependencies = { openDatabase: connect, now: () => new Date() };
+import {
+  type DatabaseDependencies,
+  type DatabaseOptions,
+  type CommandOutcome,
+  defaultDependencies,
+  formatDate,
+  formatTable,
+  withDatabase,
+} from './shared.js';
 
 /** Parses `30s`, `15m`, `24h` or `7d` into seconds; `0` means no grace period. */
 export function parseDuration(value: string): number | undefined {
@@ -33,25 +22,6 @@ export function parseDuration(value: string): number | undefined {
   if (!match) return undefined;
   const unit = { s: 1, m: 60, h: 3600, d: 86_400 }[match[2] as 's' | 'm' | 'h' | 'd'];
   return Number(match[1]) * unit;
-}
-
-async function withDatabase(
-  options: DatabaseOptions,
-  env: Record<string, string | undefined>,
-  deps: TokenDependencies,
-  run: (db: Executor) => Promise<CommandOutcome>,
-): Promise<CommandOutcome> {
-  const url = options.databaseUrl ?? env.DATABASE_URL;
-  if (!url) return { ok: false, output: '✗ Pass --database-url or set DATABASE_URL.' };
-  const connection = deps.openDatabase(url);
-  try {
-    return await run(connection.db);
-  } catch (error) {
-    if (error instanceof AgentTokenError) return { ok: false, output: `✗ ${error.message}` };
-    throw error;
-  } finally {
-    await connection.close();
-  }
 }
 
 function showToken(token: string, projectId: string, serverId: string): string[] {
@@ -69,7 +39,7 @@ export async function tokenCreateCommand(
   serverId: string,
   options: DatabaseOptions,
   env: Record<string, string | undefined> = process.env,
-  deps: TokenDependencies = defaultDependencies,
+  deps: DatabaseDependencies = defaultDependencies,
 ): Promise<CommandOutcome> {
   return withDatabase(options, env, deps, async (db) => {
     const issued = await createAgentToken(db, projectId, serverId);
@@ -87,7 +57,7 @@ export async function tokenRotateCommand(
   serverId: string,
   options: DatabaseOptions & { grace: string },
   env: Record<string, string | undefined> = process.env,
-  deps: TokenDependencies = defaultDependencies,
+  deps: DatabaseDependencies = defaultDependencies,
 ): Promise<CommandOutcome> {
   const graceSeconds = parseDuration(options.grace);
   if (graceSeconds === undefined) {
@@ -112,13 +82,9 @@ export async function tokenRotateCommand(
   });
 }
 
-function formatDate(date: Date | null): string {
-  return date ? date.toISOString().replace(/\.\d{3}Z$/, 'Z') : '-';
-}
-
-function formatTable(tokens: AgentTokenInfo[]): string {
+function formatTokens(tokens: AgentTokenInfo[]): string {
   if (tokens.length === 0) return 'No agent tokens.';
-  const rows = [
+  return formatTable([
     ['PREFIX', 'SERVER', 'STATUS', 'CREATED', 'LAST USED', 'VALID UNTIL'],
     ...tokens.map((t) => [
       t.prefix,
@@ -128,30 +94,21 @@ function formatTable(tokens: AgentTokenInfo[]): string {
       formatDate(t.lastUsedAt),
       t.status === 'active' ? '-' : formatDate(t.revokedAt),
     ]),
-  ];
-  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0))) ?? [];
-  return rows
-    .map((row) =>
-      row
-        .map((cell, i) => cell.padEnd(widths[i] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  ]);
 }
 
 export async function tokenListCommand(
   projectId: string | undefined,
   options: DatabaseOptions & { all?: boolean },
   env: Record<string, string | undefined> = process.env,
-  deps: TokenDependencies = defaultDependencies,
+  deps: DatabaseDependencies = defaultDependencies,
 ): Promise<CommandOutcome> {
   return withDatabase(options, env, deps, async (db) => {
     const all = await listAgentTokens(db, { ...(projectId ? { projectId } : {}), now: deps.now() });
     const tokens = options.all ? all : all.filter((t) => t.status !== 'revoked');
     return {
       ok: true,
-      output: options.json ? JSON.stringify(tokens, null, 2) : formatTable(tokens),
+      output: options.json ? JSON.stringify(tokens, null, 2) : formatTokens(tokens),
     };
   });
 }
@@ -160,7 +117,7 @@ export async function tokenRevokeCommand(
   idOrPrefix: string,
   options: DatabaseOptions,
   env: Record<string, string | undefined> = process.env,
-  deps: TokenDependencies = defaultDependencies,
+  deps: DatabaseDependencies = defaultDependencies,
 ): Promise<CommandOutcome> {
   return withDatabase(options, env, deps, async (db) => {
     const info = await revokeAgentToken(db, idOrPrefix, deps.now());

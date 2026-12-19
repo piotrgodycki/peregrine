@@ -1,4 +1,8 @@
-export { effectiveRules } from './effective-rules.js';
+export {
+  DEFAULT_SILENCE_SECONDS,
+  effectiveRules,
+  silenceThresholdSeconds,
+} from './effective-rules.js';
 export { type ConfigIssue, formatIssue, type IssueLevel } from './issues.js';
 export {
   checkSecrets,

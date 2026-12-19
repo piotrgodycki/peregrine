@@ -130,6 +130,9 @@ importers:
       '@peregrine/config':
         specifier: workspace:*
         version: link:../config
+      '@peregrine/inventory':
+        specifier: workspace:*
+        version: link:../inventory
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../schema
@@ -149,6 +152,12 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+
+  packages/inventory:
+    dependencies:
+      '@peregrine/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/schema:
     dependencies:

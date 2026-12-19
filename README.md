@@ -7,8 +7,8 @@ each incident to the person who owns the project.
 
 > **Status:** early development. The pieces below are being built step by step;
 > today there is the service skeleton, the configuration format with its validator,
-> the database with configuration sync, and ingest of agent readings with an agent
-> simulator.
+> the database with configuration sync, ingest of agent readings with an agent
+> simulator, and the inventory with events derived from readings.
 
 ## How it works
 
@@ -73,6 +73,16 @@ node packages/simulator/dist/main.js --profile node --scenario degraded --count 
 ```
 
 See [docs/ingest.md](docs/ingest.md) for the reading format, tokens and limits.
+
+Each reading updates the server's inventory. Ask where a component runs, or what
+changed:
+
+```sh
+node packages/cli/dist/main.js inventory find next --below 15.2.0
+node packages/cli/dist/main.js events --since 24h
+```
+
+See [docs/inventory.md](docs/inventory.md) for PURLs, events and silent agents.
 
 ## Development
 
