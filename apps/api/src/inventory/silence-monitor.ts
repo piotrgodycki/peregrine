@@ -8,6 +8,7 @@ import {
 import { type LoadedConfig, silenceThresholdSeconds } from '@peregrine/config';
 import { detectSilentAgents, type Executor, type SilentServer } from '@peregrine/db';
 import { ENV, type Env } from '../config/env.js';
+import { IncidentEvaluator } from '../incidents/incident-evaluator.js';
 import { DATABASE, PEREGRINE_CONFIG } from '../runtime/tokens.js';
 
 /** Looks for agents that stopped reporting, every `AGENT_SILENCE_CHECK_SECONDS`. */
@@ -21,6 +22,7 @@ export class SilenceMonitor implements OnApplicationBootstrap, OnApplicationShut
     @Inject(DATABASE) private readonly db: Executor,
     @Inject(PEREGRINE_CONFIG) private readonly config: LoadedConfig,
     @Inject(ENV) private readonly env: Env,
+    private readonly incidents: IncidentEvaluator,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -48,6 +50,9 @@ export class SilenceMonitor implements OnApplicationBootstrap, OnApplicationShut
     );
     for (const server of silent) {
       this.logger.warn(`Agent of ${server.projectId}/${server.serverId} went silent`);
+    }
+    for (const projectId of new Set(silent.map((s) => s.projectId))) {
+      await this.incidents.evaluate(projectId, now);
     }
     return silent;
   }
