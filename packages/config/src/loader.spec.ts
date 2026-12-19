@@ -2,7 +2,14 @@ import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkSecrets, effectiveRules, loadConfig, type ConfigIssue } from './index.js';
+import { durationSeconds } from '@peregrine/schema';
+import {
+  checkSecrets,
+  effectiveRules,
+  loadConfig,
+  silenceThresholdSeconds,
+  type ConfigIssue,
+} from './index.js';
 
 const EXAMPLE = new URL('../../../examples/config', import.meta.url).pathname;
 
@@ -217,5 +224,35 @@ describe('effectiveRules', () => {
 
     expect(effectiveRules(config, 'shop-frontend').map((r) => r.id)).not.toContain('high-cpu');
     expect(effectiveRules(config, 'corporate-site').map((r) => r.id)).toContain('high-cpu');
+  });
+});
+
+describe('silenceThresholdSeconds', () => {
+  it('follows the shortest heartbeat rule of the project', async () => {
+    await edit('projects/shop-frontend/rules.yaml', (t) =>
+      t.replace('overrides:\n', 'overrides:\n  - id: agent-silent\n    missingFor: 5m\n'),
+    );
+    const { config } = await loadConfig(root);
+    if (!config) throw new Error('config should load');
+
+    expect(silenceThresholdSeconds(config, 'shop-frontend')).toBe(300);
+    expect(silenceThresholdSeconds(config, 'corporate-site')).toBe(900);
+  });
+
+  it('falls back to 15 minutes when no heartbeat rule applies', async () => {
+    await writeFile(
+      join(root, 'projects/corporate-site/rules.yaml'),
+      'version: 1\noverrides:\n  - id: agent-silent\n    enabled: false\n',
+    );
+    const { config } = await loadConfig(root);
+    if (!config) throw new Error('config should load');
+
+    expect(silenceThresholdSeconds(config, 'corporate-site')).toBe(900);
+  });
+});
+
+describe('durationSeconds', () => {
+  it('reads seconds, minutes, hours and days', () => {
+    expect(['30s', '5m', '2h', '7d'].map(durationSeconds)).toEqual([30, 300, 7200, 604_800]);
   });
 });

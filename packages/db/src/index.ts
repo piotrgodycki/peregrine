@@ -34,3 +34,5 @@ export {
   verifyAgentToken,
 } from './agent-tokens.js';
 export { storeReading, type StoredReading } from './readings.js';
+export { applyReading, type InventoryUpdate } from './inventory.js';
+export { detectSilentAgents, type SilentServer } from './silence.js';
