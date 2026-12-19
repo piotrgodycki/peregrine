@@ -157,8 +157,20 @@ describe('storeReading', () => {
     const first = await storeReading(db, verified.agent, reading(id), now);
     const again = await storeReading(db, verified.agent, reading(id), new Date());
 
-    expect(first).toEqual({ status: 'accepted', readingId: id, receivedAt: now });
-    expect(again).toEqual({ status: 'duplicate', readingId: id, receivedAt: now });
+    expect(first).toEqual({
+      status: 'accepted',
+      readingId: id,
+      receivedAt: now,
+      inventory: 'updated',
+      events: 1,
+    });
+    expect(again).toEqual({
+      status: 'duplicate',
+      readingId: id,
+      receivedAt: now,
+      inventory: 'unchanged',
+      events: 0,
+    });
     const rows = await db.select().from(schema.readings);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({

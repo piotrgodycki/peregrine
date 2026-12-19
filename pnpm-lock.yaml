@@ -130,6 +130,9 @@ importers:
       '@peregrine/config':
         specifier: workspace:*
         version: link:../config
+      '@peregrine/inventory':
+        specifier: workspace:*
+        version: link:../inventory
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../schema
