@@ -1,3 +1,4 @@
+import { compareVersions } from '@peregrine/inventory';
 import {
   type Advisory,
   type AdvisorySeverity,
@@ -442,11 +443,12 @@ function fixedFor(
   item: InventoryItem,
 ): string[] {
   if (!advisory) return [];
+  // An advisory fixed on several release lines lists a fix for each; older lines are no way out.
   return fixedVersions(
     advisory.details as Advisory,
     osvEcosystem(item.ecosystem) ?? item.ecosystem,
     item.name,
-  );
+  ).filter((fixed) => compareVersions(fixed, item.version) > 0);
 }
 
 type Located = Pick<InventoryItem, 'projectId' | 'serverId' | 'ecosystem' | 'name' | 'location'>;

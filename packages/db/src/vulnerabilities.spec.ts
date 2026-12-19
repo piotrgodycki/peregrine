@@ -36,11 +36,13 @@ class FakeOsv implements OsvClient {
     ['GHSA-fr5h-rqp8-mj6g', advisory('GHSA-fr5h-rqp8-mj6g')],
     ['GHSA-35jh-r3h4-6jhm', advisory('GHSA-35jh-r3h4-6jhm')],
     ['GHSA-599f-7c49-w659', advisory('GHSA-599f-7c49-w659')],
+    ['GHSA-wf5p-g6vw-rhxx', advisory('GHSA-wf5p-g6vw-rhxx')],
   ]);
   affected = new Map<string, string[]>([
     ['npm|next|14.1.0', ['GHSA-fr5h-rqp8-mj6g']],
     ['npm|lodash|4.17.20', ['GHSA-35jh-r3h4-6jhm']],
     ['Maven|org.apache.commons:commons-text|1.9', ['GHSA-599f-7c49-w659']],
+    ['npm|axios|1.5.1', ['GHSA-wf5p-g6vw-rhxx']],
   ]);
 
   queryBatch(queries: PackageQuery[]) {
@@ -161,6 +163,17 @@ describe('scanVulnerabilities', () => {
       ['vulnerability.found', 'GHSA-35jh-r3h4-6jhm'],
       ['vulnerability.found', 'GHSA-fr5h-rqp8-mj6g'],
     ]);
+  });
+
+  it('offers only fixed versions newer than the installed one', async () => {
+    // GHSA-wf5p-g6vw-rhxx is fixed in 0.28.0 for the 0.x line and in 1.6.0 for 1.x.
+    await report('web-1', '2026-12-19T10:00:00Z', [
+      { ecosystem: 'npm', name: 'axios', version: '1.5.1', location: '/srv/shop' },
+    ]);
+
+    await scan('2026-12-19T10:01:00Z');
+
+    expect(await listFindings(db)).toMatchObject([{ name: 'axios', fixedVersions: ['1.6.0'] }]);
   });
 
   it('asks OSV again only after the cache period and reports a finding once', async () => {
