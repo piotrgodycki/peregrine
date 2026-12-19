@@ -6,6 +6,12 @@ import {
   tokenRevokeCommand,
   tokenRotateCommand,
 } from './commands/agent-token.js';
+import {
+  eventsCommand,
+  inventoryFindCommand,
+  inventoryListCommand,
+  inventoryServersCommand,
+} from './commands/inventory.js';
 import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
 
@@ -14,7 +20,9 @@ export const CLI_VERSION = '0.0.0';
 /** Builds the `peregrine` command. */
 export function buildProgram(): Command {
   const program = new Command('peregrine')
-    .description('Validate and plan Peregrine configuration, and manage agent tokens.')
+    .description(
+      'Validate and plan Peregrine configuration, manage agent tokens and query the inventory.',
+    )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
   const config = program.command('config').description('Work with a configuration repository.');
@@ -130,6 +138,89 @@ export function buildProgram(): Command {
     .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
       report(await tokenRevokeCommand(id, options));
     });
+
+  const inventory = program
+    .command('inventory')
+    .description('Query what runs where, from the newest reading of each server.');
+
+  inventory
+    .command('list')
+    .description('List the components and runtimes of servers.')
+    .argument('[project]', 'only this project')
+    .option('--server <server>', 'only this server')
+    .option('--ecosystem <ecosystem>', 'only this ecosystem, e.g. npm, maven or runtime')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        project: string | undefined,
+        options: { server?: string; ecosystem?: string; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await inventoryListCommand(project, options));
+      },
+    );
+
+  inventory
+    .command('find')
+    .description('Show where a component runs, e.g. `find next --below 15.2.0`.')
+    .argument('<name>', 'package name or PURL without version, e.g. pkg:npm/next')
+    .option('--below <version>', 'only versions lower than this')
+    .option('--at-least <version>', 'only versions equal to or higher than this')
+    .option('--ecosystem <ecosystem>', 'only this ecosystem')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        name: string,
+        options: {
+          below?: string;
+          atLeast?: string;
+          ecosystem?: string;
+          databaseUrl?: string;
+          json?: boolean;
+        },
+      ) => {
+        report(await inventoryFindCommand(name, options));
+      },
+    );
+
+  inventory
+    .command('servers')
+    .description('Show which servers report, which went silent and which never reported.')
+    .argument('[project]', 'only this project')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (project: string | undefined, options: { databaseUrl?: string; json?: boolean }) => {
+        report(await inventoryServersCommand(project, options));
+      },
+    );
+
+  program
+    .command('events')
+    .description('List events from readings, newest first.')
+    .argument('[project]', 'only this project')
+    .option('--server <server>', 'only this server')
+    .option('--type <type...>', 'only these types, e.g. component.version_changed agent.silent')
+    .option('--since <duration>', 'only events from the last 30m, 24h, 7d…')
+    .option('--limit <n>', 'at most this many events', '50')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        project: string | undefined,
+        options: {
+          server?: string;
+          type?: string[];
+          since?: string;
+          limit?: string;
+          databaseUrl?: string;
+          json?: boolean;
+        },
+      ) => {
+        report(await eventsCommand(project, options));
+      },
+    );
 
   return program;
 }
