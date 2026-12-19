@@ -13,6 +13,7 @@ export const workspaceAliases = {
   '@peregrine/vulnerabilities': fileURLToPath(
     new URL('./packages/vulnerabilities/src/index.ts', import.meta.url),
   ),
+  '@peregrine/rules': fileURLToPath(new URL('./packages/rules/src/index.ts', import.meta.url)),
   '@peregrine/db': fileURLToPath(new URL('./packages/db/src/index.ts', import.meta.url)),
   '@peregrine/simulator': fileURLToPath(
     new URL('./packages/simulator/src/index.ts', import.meta.url),
