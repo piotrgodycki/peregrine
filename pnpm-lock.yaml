@@ -136,6 +136,9 @@ importers:
       '@peregrine/schema':
         specifier: workspace:*
         version: link:../schema
+      '@peregrine/vulnerabilities':
+        specifier: workspace:*
+        version: link:../vulnerabilities
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1)

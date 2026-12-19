@@ -48,3 +48,12 @@ export {
   listServers,
   type ServerOverview,
 } from './queries.js';
+export type { EventType } from './inventory.js';
+export {
+  type FindingFilter,
+  type FindingRow,
+  listFindings,
+  type ScanOptions,
+  type ScanSummary,
+  scanVulnerabilities,
+} from './vulnerabilities.js';
