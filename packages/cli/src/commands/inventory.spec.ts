@@ -15,6 +15,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   eventsCommand,
+  formatDuration,
   inventoryFindCommand,
   inventoryListCommand,
   inventoryServersCommand,
@@ -151,7 +152,7 @@ describe('peregrine events', () => {
 
     expect(output.split('\n')).toEqual([
       'TIME                  SERVER               EVENT                      DETAILS',
-      '2026-12-19T12:00:00Z  shop-frontend/web-2  agent.silent               no reading for 60m (threshold 50m)',
+      '2026-12-19T12:00:00Z  shop-frontend/web-2  agent.silent               no reading for 1h (threshold 50m)',
       '2026-12-19T11:30:00Z  shop-frontend/web-1  component.version_changed  npm next 15.1.0 → 15.5.7 (upgrade)',
       '2026-12-19T11:00:00Z  shop-frontend/web-2  agent.first_reading        1 components, 0 processes',
       '2026-12-19T11:00:00Z  shop-frontend/web-1  agent.first_reading        1 components, 0 processes',
@@ -169,5 +170,18 @@ describe('peregrine events', () => {
 
     expect(silent.output.split('\n')).toHaveLength(2);
     expect(bad).toEqual({ ok: false, output: '✗ --since must be a duration like 30m, 24h or 7d.' });
+  });
+});
+
+describe('formatDuration', () => {
+  it('uses the largest unit that reads well', () => {
+    expect([5, 59, 60, 900, 3600, 7500].map(formatDuration)).toEqual([
+      '5s',
+      '59s',
+      '1m',
+      '15m',
+      '1h',
+      '2h 5m',
+    ]);
   });
 });

@@ -166,9 +166,9 @@ export function describeEvent({ type, details }: Pick<EventRow, 'type' | 'detail
     case 'agent.first_reading':
       return `${text('components')} components, ${text('processes')} processes`;
     case 'agent.silent':
-      return `no reading for ${minutes(d.silentForSeconds)} (threshold ${minutes(d.thresholdSeconds)})`;
+      return `no reading for ${formatDuration(d.silentForSeconds)} (threshold ${formatDuration(d.thresholdSeconds)})`;
     case 'agent.resumed':
-      return `reporting again after ${minutes(d.silentForSeconds)} marked silent`;
+      return `reporting again after ${formatDuration(d.silentForSeconds)} marked silent`;
     case 'component.added':
     case 'component.removed':
       return `${text('ecosystem')} ${text('name')} ${text('version')}`;
@@ -193,8 +193,14 @@ function serverName(row: Pick<InventoryRow, 'projectId' | 'serverId'>): string {
   return `${row.projectId}/${row.serverId}`;
 }
 
-function minutes(seconds: unknown): string {
-  return `${Math.round(Number(seconds) / 60)}m`;
+/** `45s`, `15m`, `2h 5m`. */
+export function formatDuration(seconds: unknown): string {
+  const total = Math.round(Number(seconds));
+  if (total < 60) return `${total}s`;
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)}h${rest ? ` ${rest}m` : ''}`;
 }
 
 function parseSince(value: string): number | undefined {
