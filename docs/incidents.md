@@ -100,4 +100,4 @@ send them at once (raise `INGEST_RATE_LIMIT_PER_MINUTE` for this):
 peregrine-simulator -p node -s outage --backfill --interval 1m -n 50 --token $TOKEN
 ```
 
-Notifications for incident changes come in the next step.
+Owners are told about incident changes by [email](notifications.md).

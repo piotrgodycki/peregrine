@@ -9,7 +9,7 @@ each incident to the person who owns the project.
 > today there is the service skeleton, the configuration format with its validator,
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
-> findings from OSV, and incidents opened by rules.
+> findings from OSV, incidents opened by rules, and email notifications to the owners.
 
 ## How it works
 
@@ -29,6 +29,7 @@ each incident to the person who owns the project.
 | `packages/schema`          | Shared contracts: configuration format and agent reading                      |
 | `packages/config`          | Loading and validating a configuration repository                             |
 | `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
+| `packages/notifications`   | Who is told about an incident, the message, and the email channel             |
 | `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents         |
 | `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                   |
 | `packages/cli`             | `peregrine` CLI: configuration, tokens, inventory, vulnerabilities, incidents |
@@ -107,6 +108,15 @@ node packages/cli/dist/main.js incidents ack 3 --by anna
 ```
 
 See [docs/incidents.md](docs/incidents.md) for rule types, metrics and the incident lifecycle.
+
+The owners in the roles a rule names get an email when its incident opens, comes back,
+gets worse or is resolved:
+
+```sh
+node packages/cli/dist/main.js notifications
+```
+
+See [docs/notifications.md](docs/notifications.md) for routing, timing and retries.
 
 ## Development
 
