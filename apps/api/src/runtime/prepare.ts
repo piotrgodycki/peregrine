@@ -10,11 +10,14 @@ import {
   formatPlan,
   migrateDatabase,
 } from '@peregrine/db';
+import type { OsvClient } from '@peregrine/vulnerabilities';
 import type { Env } from '../config/env.js';
 
 export interface Runtime {
   db: Executor;
   config: LoadedConfig;
+  /** Replaces the OSV client built from `OSV_API_URL`; tests use a fake. */
+  osv?: OsvClient;
 }
 
 export class InvalidConfigurationError extends Error {

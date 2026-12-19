@@ -1,4 +1,8 @@
+import { duration, durationSeconds } from '@peregrine/schema';
 import { z } from 'zod';
+
+/** A duration such as `30m` or `6h`, read as seconds. */
+const seconds = duration.transform(durationSeconds);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -15,6 +19,20 @@ const envSchema = z.object({
   INGEST_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   /** How often to look for agents that went silent, in seconds; 0 turns the check off. */
   AGENT_SILENCE_CHECK_SECONDS: z.coerce.number().int().min(0).default(60),
+  /** Runs background jobs (vulnerability scans) through BullMQ on REDIS_URL. */
+  JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  /** Prefix of the BullMQ keys in Redis, so several installations can share one Redis. */
+  JOBS_PREFIX: z.string().min(1).default('peregrine'),
+  /** How often every component is checked against OSV, e.g. 6h. */
+  VULN_SCAN_INTERVAL: seconds.prefault('6h'),
+  /** How long after a changed inventory the scan starts; readings in between share one scan. */
+  VULN_SCAN_DELAY: seconds.prefault('30s'),
+  /** How long OSV's answer for one package version is reused, e.g. 12h. */
+  VULN_CACHE_TTL: seconds.prefault('12h'),
+  OSV_API_URL: z.url().default('https://api.osv.dev/'),
   /** Largest request body accepted, in bytes. A reading with every npm package of a large app fits in 5 MB. */
   INGEST_MAX_BODY_BYTES: z.coerce
     .number()

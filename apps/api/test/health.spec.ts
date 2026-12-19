@@ -22,6 +22,7 @@ describe('health endpoints', () => {
       LOG_LEVEL: 'error',
       DATABASE_URL: 'postgresql://peregrine:peregrine@localhost:5432/peregrine',
       REDIS_URL: 'redis://localhost:6379',
+      JOBS_ENABLED: 'false',
       CONFIG_DIR: EXAMPLE,
     });
     client = new PGlite();

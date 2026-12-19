@@ -11,6 +11,17 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      # BullMQ job tests run against a real Redis.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
