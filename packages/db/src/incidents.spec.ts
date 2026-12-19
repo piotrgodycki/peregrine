@@ -114,6 +114,7 @@ describe('evaluateProject', () => {
       reopened: 0,
       updated: 0,
       resolved: 0,
+      notifications: 0,
     });
   });
 

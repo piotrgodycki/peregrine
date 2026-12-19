@@ -145,6 +145,9 @@ importers:
       '@peregrine/inventory':
         specifier: workspace:*
         version: link:../inventory
+      '@peregrine/notifications':
+        specifier: workspace:*
+        version: link:../notifications
       '@peregrine/rules':
         specifier: workspace:*
         version: link:../rules

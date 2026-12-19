@@ -61,6 +61,7 @@ export {
   acknowledgeIncident,
   evaluateProject,
   type EvaluationSummary,
+  type IncidentChange,
   getIncident,
   IncidentError,
   type IncidentEventRow,
@@ -70,3 +71,13 @@ export {
   listIncidents,
   resolveIncident,
 } from './incidents.js';
+export {
+  deliverDueNotifications,
+  type DeliveryResult,
+  listNotifications,
+  nextNotificationDue,
+  type NotificationFilter,
+  type NotificationRow,
+  type NotificationStatus,
+  RETRY_DELAYS_SECONDS,
+} from './notifications.js';

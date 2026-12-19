@@ -395,3 +395,36 @@ export const incidentEvents = pgTable(
   },
   (t) => [index('incident_events_incident_idx').on(t.incidentId, t.occurredAt)],
 );
+
+/**
+ * Outbox of messages about incidents, written in the transaction that changed the
+ * incident and delivered by a worker, so a message is neither lost nor sent for a change
+ * that was rolled back.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: serial('id').primaryKey(),
+    incidentId: integer('incident_id')
+      .notNull()
+      .references(() => incidents.id),
+    /** `opened`, `reopened`, `escalated` or `resolved`. */
+    kind: text('kind').notNull(),
+    channel: text('channel').notNull(),
+    recipients: text('recipients').array().notNull(),
+    cc: text('cc').array().notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    /** `pending`, `sent` or `failed`. */
+    status: text('status').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull(),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('notifications_due_idx').on(t.status, t.nextAttemptAt),
+    index('notifications_incident_idx').on(t.incidentId, t.createdAt),
+  ],
+);
