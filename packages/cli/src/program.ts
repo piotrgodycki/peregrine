@@ -20,6 +20,7 @@ import {
   incidentsShowCommand,
 } from './commands/incidents.js';
 import { aiUsageCommand } from './commands/ai.js';
+import { devSetupCommand } from './commands/dev-setup.js';
 import {
   personTokenCreateCommand,
   personTokenListCommand,
@@ -157,6 +158,29 @@ export function buildProgram(): Command {
     .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
       report(await tokenRevokeCommand(id, options));
     });
+
+  program
+    .command('dev')
+    .description('Set up a developer machine.')
+    .command('setup')
+    .description(
+      "Write .mcp.json for Claude Code with Peregrine's MCP server and the project's MCP servers.",
+    )
+    .argument('<project>', 'project id')
+    .option('--config <dir>', 'configuration repository root', '.')
+    .option('--url <url>', 'central service URL (default: $PEREGRINE_URL)')
+    .option('--out <file>', 'file to write; servers under other names are kept', '.mcp.json')
+    .option('--skills', "also copy the project's skills to .claude/skills next to the file")
+    .action(
+      async (
+        project: string,
+        options: { config: string; url?: string; out: string; skills?: boolean },
+      ) => {
+        const { ok, output } = await devSetupCommand(project, options);
+        program.configureOutput().writeOut?.(`${output}\n`);
+        if (!ok) process.exitCode = 1;
+      },
+    );
 
   const personToken = program
     .command('person')
