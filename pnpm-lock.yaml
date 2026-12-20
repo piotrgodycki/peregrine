@@ -189,6 +189,12 @@ importers:
         specifier: workspace:*
         version: link:../schema
 
+  packages/jira:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/notifications:
     dependencies:
       '@peregrine/config':

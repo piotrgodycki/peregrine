@@ -16,6 +16,7 @@ export const workspaceAliases = {
   '@peregrine/notifications': fileURLToPath(
     new URL('./packages/notifications/src/index.ts', import.meta.url),
   ),
+  '@peregrine/jira': fileURLToPath(new URL('./packages/jira/src/index.ts', import.meta.url)),
   '@peregrine/rules': fileURLToPath(new URL('./packages/rules/src/index.ts', import.meta.url)),
   '@peregrine/db': fileURLToPath(new URL('./packages/db/src/index.ts', import.meta.url)),
   '@peregrine/simulator': fileURLToPath(

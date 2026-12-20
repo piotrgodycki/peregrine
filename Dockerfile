@@ -13,6 +13,7 @@ COPY packages/inventory/package.json packages/inventory/
 COPY packages/vulnerabilities/package.json packages/vulnerabilities/
 COPY packages/notifications/package.json packages/notifications/
 COPY packages/rules/package.json packages/rules/
+COPY packages/jira/package.json packages/jira/
 COPY packages/simulator/package.json packages/simulator/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
