@@ -18,6 +18,7 @@ import {
   incidentsResolveCommand,
   incidentsShowCommand,
 } from './commands/incidents.js';
+import { jiraListCommand } from './commands/jira.js';
 import { notificationsListCommand } from './commands/notifications.js';
 import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
@@ -32,7 +33,7 @@ export const CLI_VERSION = '0.0.0';
 export function buildProgram(): Command {
   const program = new Command('peregrine')
     .description(
-      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities, incidents and notifications.',
+      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities, incidents, notifications and Jira calls.',
     )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
@@ -305,6 +306,26 @@ export function buildProgram(): Command {
         json?: boolean;
       }) => {
         report(await notificationsListCommand(options));
+      },
+    );
+
+  program
+    .command('jira')
+    .description('Jira calls about incidents in the outbox: pending, done or failed, newest first.')
+    .option('--status <status...>', 'only pending, done or failed')
+    .option('--incident <id>', 'only about this incident')
+    .option('--limit <n>', 'at most this many calls', '50')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (options: {
+        status?: string[];
+        incident?: string;
+        limit?: string;
+        databaseUrl?: string;
+        json?: boolean;
+      }) => {
+        report(await jiraListCommand(options));
       },
     );
 

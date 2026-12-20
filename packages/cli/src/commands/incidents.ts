@@ -1,9 +1,11 @@
 import {
   acknowledgeIncident,
   getIncident,
+  getJiraIssue,
   type IncidentEventRow,
   type IncidentRow,
   type IncidentStatus,
+  type JiraIssueRow,
   listIncidents,
   resolveIncident,
 } from '@peregrine/db';
@@ -74,8 +76,11 @@ export async function incidentsShowCommand(
   return withDatabase(options, env, deps, async (db) => {
     const found = await getIncident(db, incidentId);
     if (!found) return { ok: false, output: `✗ There is no incident ${incidentId}.` };
-    if (options.json) return { ok: true, output: JSON.stringify(found, null, 2) };
-    return { ok: true, output: describeIncident(found.incident, found.timeline) };
+    const jira = await getJiraIssue(db, incidentId);
+    if (options.json) {
+      return { ok: true, output: JSON.stringify({ ...found, jira: jira ?? null }, null, 2) };
+    }
+    return { ok: true, output: describeIncident(found.incident, found.timeline, jira) };
   });
 }
 
@@ -128,7 +133,11 @@ function parseId(value: string): number | undefined {
 }
 
 /** A page a person can read: what, where, since when, and what happened. */
-export function describeIncident(incident: IncidentRow, timeline: IncidentEventRow[]): string {
+export function describeIncident(
+  incident: IncidentRow,
+  timeline: IncidentEventRow[],
+  jira?: JiraIssueRow,
+): string {
   const lines = [
     `#${incident.id} ${incident.title}`,
     '',
@@ -140,12 +149,19 @@ export function describeIncident(incident: IncidentRow, timeline: IncidentEventR
     `Last seen:    ${formatDate(incident.lastSeenAt)} (${incident.occurrences}× in total)`,
   ];
   if (incident.reopenCount > 0) lines.push(`Reopened:     ${incident.reopenCount}×`);
+  if (jira) {
+    const fix = jira.fixReportedAt
+      ? ` (marked done ${formatDate(jira.fixReportedAt)}${jira.fixReportedBy ? ` by ${jira.fixReportedBy}` : ''}, waiting for a reading)`
+      : '';
+    lines.push(`Jira:         ${jira.issueKey}${fix}`);
+  }
   lines.push('', 'Details:', ...detailLines(incident.details), '', 'Timeline:');
   for (const event of timeline) {
     const who = event.personId ? ` by ${event.personId}` : '';
-    const note = (event.details as { note?: unknown }).note;
+    const { note, issueKey } = event.details as { note?: unknown; issueKey?: unknown };
+    const about = typeof note === 'string' ? note : typeof issueKey === 'string' ? issueKey : '';
     lines.push(
-      `  ${formatDate(event.occurredAt)}  ${event.type}${who}${typeof note === 'string' ? `: ${note}` : ''}`,
+      `  ${formatDate(event.occurredAt)}  ${event.type}${who}${about ? `: ${about}` : ''}`,
     );
   }
   return lines.join('\n');
