@@ -26,3 +26,9 @@ notifications:
 jira:
   projectKey: SHOP
   minSeverity: medium
+
+# The analysis may use only MCP tools marked read-only, unless listed here.
+ai:
+  tools:
+    sentry:
+      allow: [find_issues, get_issue_details]

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
  * run without building those packages first.
  */
 export const workspaceAliases = {
+  '@peregrine/ai': fileURLToPath(new URL('./packages/ai/src/index.ts', import.meta.url)),
   '@peregrine/schema': fileURLToPath(new URL('./packages/schema/src/index.ts', import.meta.url)),
   '@peregrine/config': fileURLToPath(new URL('./packages/config/src/index.ts', import.meta.url)),
   '@peregrine/inventory': fileURLToPath(

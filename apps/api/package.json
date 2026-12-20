@@ -15,6 +15,7 @@
     "@nestjs/common": "^12.7.2",
     "@nestjs/core": "^12.7.2",
     "@nestjs/platform-fastify": "^12.7.2",
+    "@peregrine/ai": "workspace:*",
     "@peregrine/config": "workspace:*",
     "@peregrine/db": "workspace:*",
     "@peregrine/jira": "workspace:*",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@nestjs/testing": "^12.7.2",
     "@peregrine/simulator": "workspace:*",
     "@swc-node/register": "^1.10.0",

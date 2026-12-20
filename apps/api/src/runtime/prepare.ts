@@ -10,6 +10,7 @@ import {
   formatPlan,
   migrateDatabase,
 } from '@peregrine/db';
+import type { AiProvider } from '@peregrine/ai';
 import type { JiraClient } from '@peregrine/jira';
 import type { OsvClient } from '@peregrine/vulnerabilities';
 import type { Env } from '../config/env.js';
@@ -21,6 +22,10 @@ export interface Runtime {
   osv?: OsvClient;
   /** Replaces the Jira client built from peregrine.yaml; tests use a fake. */
   jira?: JiraClient;
+  /** Replaces the AI provider built from peregrine.yaml; tests use a fake. */
+  ai?: AiProvider;
+  /** For tests: how the AI analysis reaches MCP servers. */
+  mcpFetch?: typeof fetch;
 }
 
 export class InvalidConfigurationError extends Error {

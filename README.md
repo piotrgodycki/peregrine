@@ -10,7 +10,8 @@ each incident to the person who owns the project.
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
 > findings from OSV, incidents opened by rules, email and Slack notifications to the
-> owners, and Jira issues that follow each incident.
+> owners, Jira issues that follow each incident, and AI analysis of incidents with the
+> project's context, skills and read-only MCP tools.
 
 ## How it works
 
@@ -29,6 +30,7 @@ each incident to the person who owns the project.
 | `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                               |
 | `packages/schema`          | Shared contracts: configuration format and agent reading                      |
 | `packages/config`          | Loading and validating a configuration repository                             |
+| `packages/ai`              | AI analysis: masking, the provider interface with Claude, MCP tools           |
 | `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
 | `packages/jira`            | Jira Cloud client, Atlassian Document Format, webhook verification            |
 | `packages/notifications`   | Who is told about an incident, the message, and the email and Slack channels  |
@@ -128,6 +130,18 @@ node packages/cli/dist/main.js jira
 ```
 
 See [docs/jira.md](docs/jira.md) for the mapping, the webhook and the issue lifecycle.
+
+With an `ai` section in `peregrine.yaml`, severe incidents get an analysis: a summary,
+the probable cause, a priority and next steps, grounded in the project's `context.md`,
+skills and read-only MCP tools. Secrets and personal data are masked before anything
+leaves the central service, and each analysis stops at a cost limit:
+
+```sh
+node packages/cli/dist/main.js incidents show 1
+node packages/cli/dist/main.js ai usage
+```
+
+See [docs/ai.md](docs/ai.md) for the settings, masking, tool rules and budgets.
 
 ## Development
 
