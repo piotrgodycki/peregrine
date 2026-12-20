@@ -11,8 +11,8 @@ each incident to the person who owns the project.
 > simulator, the inventory with events derived from readings, vulnerability
 > findings from OSV, incidents opened by rules, email and Slack notifications to the
 > owners, Jira issues that follow each incident, AI analysis of incidents with the project's
-> context, skills and read-only MCP tools, an MCP server for Claude Code, and a monthly
-> report.
+> context, skills and read-only MCP tools, an MCP server for Claude Code, a monthly report
+> and a read-only web panel.
 
 ## How it works
 
@@ -29,6 +29,7 @@ each incident to the person who owns the project.
 | Path                       | Contents                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------- |
 | `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                               |
+| `apps/panel`               | Read-only web panel (Next.js)                                                 |
 | `packages/schema`          | Shared contracts: configuration format and agent reading                      |
 | `packages/config`          | Loading and validating a configuration repository                             |
 | `packages/ai`              | AI analysis: masking, the provider interface with Claude, MCP tools           |
@@ -164,6 +165,19 @@ node packages/cli/dist/main.js report 2026-12 --config examples/config
 ```
 
 See [docs/reports.md](docs/reports.md) for the contents and the schedule.
+
+## Web panel
+
+A read-only view of projects with their owners, servers and agent status, inventory,
+vulnerabilities, incidents and the deployed configuration commit. People sign in with
+their person token; changes still go through pull requests to the configuration
+repository.
+
+```sh
+pnpm --filter @peregrine/panel run dev   # http://localhost:3001
+```
+
+See [docs/panel.md](docs/panel.md) for the pages, sign-in and a read-only database role.
 
 ## Development
 
