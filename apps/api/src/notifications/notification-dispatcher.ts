@@ -31,7 +31,7 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.env.JOBS_ENABLED) return;
-    this.channels = createChannels(this.config, process.env);
+    this.channels = createChannels(this.config, process.env, this.logger);
     this.worker = await OutboxWorker.start('notifications', this.env, this.logger, () =>
       this.deliver(),
     );

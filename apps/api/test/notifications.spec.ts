@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -35,10 +36,12 @@ async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean
   }
 }
 
-describe('email notifications', () => {
+describe('notifications', () => {
   const prefix = `peregrine-test-${process.pid}-${Date.now()}`;
   const mails: Mail[] = [];
+  const slackPosts: { path: string; body: { text: string } }[] = [];
   let smtp: SMTPServer;
+  let slack: Server;
   let app: NestFastifyApplication;
   let client: PGlite;
   let db: PgliteDatabase<typeof schema>;
@@ -69,6 +72,20 @@ describe('email notifications', () => {
     const { port } = smtp.server.address() as AddressInfo;
     // The example's SMTP password is ${secret:SMTP_PASSWORD}.
     process.env.SMTP_PASSWORD = 'from-the-environment';
+
+    // A stand-in for Slack's incoming webhook: it answers `ok` like Slack does.
+    slack = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        slackPosts.push({ path: request.url ?? '', body: JSON.parse(body) as { text: string } });
+        response.end('ok');
+      });
+    });
+    await new Promise<void>((resolve) => slack.listen(0, '127.0.0.1', resolve));
+    const slackPort = (slack.address() as AddressInfo).port;
+    // shop-frontend's webhook is ${secret:SLACK_WEBHOOK_SHOP}.
+    process.env.SLACK_WEBHOOK_SHOP = `http://127.0.0.1:${slackPort}/services/T0/B0/shop`;
 
     const env = loadEnv({
       NODE_ENV: 'test',
@@ -116,10 +133,16 @@ describe('email notifications', () => {
         resolve();
       });
     });
+    await new Promise<void>((resolve) =>
+      slack.close(() => {
+        resolve();
+      }),
+    );
     delete process.env.SMTP_PASSWORD;
+    delete process.env.SLACK_WEBHOOK_SHOP;
   });
 
-  it('emails the owner in the rule’s role when a watched process stays down', async () => {
+  it('emails the owner in the rule’s role and mentions them in Slack when a watched process stays down', async () => {
     const { token } = await createAgentToken(db, 'shop-frontend', 'web-2');
     const sim = new Simulation({
       profile: 'node',
@@ -142,9 +165,20 @@ describe('email notifications', () => {
 
     const sent = await eventually(
       () => listNotifications(db, { statuses: ['sent'] }),
-      (rows) => rows.length > 0,
+      (rows) => rows.length > 1,
     );
-    expect(sent).toMatchObject([{ kind: 'opened', recipients: ['tomasz@example.com'] }]);
+    expect(sent.map((n) => [n.kind, n.channel, n.recipients]).sort()).toEqual([
+      ['opened', 'email', ['tomasz@example.com']],
+      ['opened', 'slack:shop-frontend', ['<@U04TOMASZ01>']],
+    ]);
+    expect(slackPosts).toMatchObject([
+      {
+        path: '/services/T0/B0/shop',
+        body: {
+          text: '<@U04TOMASZ01> [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
+        },
+      },
+    ]);
     expect(mails).toHaveLength(1);
     expect(mails[0]?.to).toEqual(['tomasz@example.com']);
     expect(mails[0]?.user).toBe('peregrine@example.com:from-the-environment');
