@@ -14,10 +14,12 @@ import {
 } from './commands/inventory.js';
 import {
   incidentsAckCommand,
+  incidentsAnalyzeCommand,
   incidentsListCommand,
   incidentsResolveCommand,
   incidentsShowCommand,
 } from './commands/incidents.js';
+import { aiUsageCommand } from './commands/ai.js';
 import { jiraListCommand } from './commands/jira.js';
 import { notificationsListCommand } from './commands/notifications.js';
 import { planCommand } from './commands/plan.js';
@@ -33,7 +35,7 @@ export const CLI_VERSION = '0.0.0';
 export function buildProgram(): Command {
   const program = new Command('peregrine')
     .description(
-      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities, incidents, notifications and Jira calls.',
+      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities, incidents, notifications, Jira calls and AI analyses.',
     )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
@@ -287,6 +289,26 @@ export function buildProgram(): Command {
     .option(...dbOption)
     .action(async (id: string, options: { by: string; note?: string; databaseUrl?: string }) => {
       report(await incidentsResolveCommand(id, options));
+    });
+
+  incidents
+    .command('analyze')
+    .description('Queue an AI analysis of an incident, whatever its severity.')
+    .argument('<id>', 'incident number')
+    .option(...dbOption)
+    .action(async (id: string, options: { databaseUrl?: string }) => {
+      report(await incidentsAnalyzeCommand(id, options));
+    });
+
+  const ai = program.command('ai').description('AI analysis of incidents.');
+
+  ai.command('usage')
+    .description('AI analyses and their cost by month, newest first.')
+    .option('--months <n>', 'this many months', '6')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (options: { months?: string; databaseUrl?: string; json?: boolean }) => {
+      report(await aiUsageCommand(options));
     });
 
   program

@@ -1,12 +1,16 @@
 import {
   acknowledgeIncident,
+  type AiAnalysisRow,
+  type AiToolCallRow,
   getIncident,
+  getLatestAnalysis,
   getJiraIssue,
   type IncidentEventRow,
   type IncidentRow,
   type IncidentStatus,
   type JiraIssueRow,
   listIncidents,
+  requestAnalysis,
   resolveIncident,
 } from '@peregrine/db';
 import {
@@ -77,10 +81,14 @@ export async function incidentsShowCommand(
     const found = await getIncident(db, incidentId);
     if (!found) return { ok: false, output: `✗ There is no incident ${incidentId}.` };
     const jira = await getJiraIssue(db, incidentId);
+    const ai = await getLatestAnalysis(db, incidentId);
     if (options.json) {
-      return { ok: true, output: JSON.stringify({ ...found, jira: jira ?? null }, null, 2) };
+      return {
+        ok: true,
+        output: JSON.stringify({ ...found, jira: jira ?? null, ai: ai ?? null }, null, 2),
+      };
     }
-    return { ok: true, output: describeIncident(found.incident, found.timeline, jira) };
+    return { ok: true, output: describeIncident(found.incident, found.timeline, jira, ai) };
   });
 }
 
@@ -118,6 +126,26 @@ export async function incidentsResolveCommand(
   });
 }
 
+export async function incidentsAnalyzeCommand(
+  id: string,
+  options: DatabaseOptions,
+  env: Env = process.env,
+  deps: DatabaseDependencies = defaultDependencies,
+): Promise<CommandOutcome> {
+  const incidentId = parseId(id);
+  if (incidentId === undefined) return { ok: false, output: '✗ The incident id is a number.' };
+  return withDatabase(options, env, deps, async (db) => {
+    await requestAnalysis(db, incidentId, deps.now());
+    return {
+      ok: true,
+      output: [
+        `✓ AI analysis of incident ${incidentId} queued.`,
+        `  The API runs it within a minute; see it with: peregrine incidents show ${incidentId}`,
+      ].join('\n'),
+    };
+  });
+}
+
 function parseStatuses(values: string[] | undefined): IncidentStatus[] | undefined {
   if (!values) return ['open', 'acknowledged'];
   const requested = values.flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase());
@@ -137,6 +165,7 @@ export function describeIncident(
   incident: IncidentRow,
   timeline: IncidentEventRow[],
   jira?: JiraIssueRow,
+  ai?: { analysis: AiAnalysisRow; toolCalls: AiToolCallRow[] },
 ): string {
   const lines = [
     `#${incident.id} ${incident.title}`,
@@ -155,16 +184,60 @@ export function describeIncident(
       : '';
     lines.push(`Jira:         ${jira.issueKey}${fix}`);
   }
-  lines.push('', 'Details:', ...detailLines(incident.details), '', 'Timeline:');
+  lines.push('', 'Details:', ...detailLines(incident.details));
+  if (ai) lines.push('', ...analysisLines(ai.analysis, ai.toolCalls));
+  lines.push('', 'Timeline:');
   for (const event of timeline) {
     const who = event.personId ? ` by ${event.personId}` : '';
-    const { note, issueKey } = event.details as { note?: unknown; issueKey?: unknown };
-    const about = typeof note === 'string' ? note : typeof issueKey === 'string' ? issueKey : '';
+    const about = eventAbout(event.details as Record<string, unknown>);
     lines.push(
       `  ${formatDate(event.occurredAt)}  ${event.type}${who}${about ? `: ${about}` : ''}`,
     );
   }
   return lines.join('\n');
+}
+
+function eventAbout(details: Record<string, unknown>): string {
+  const { note, issueKey, status, priority } = details;
+  if (typeof note === 'string') return note;
+  if (typeof issueKey === 'string') return issueKey;
+  if (typeof status === 'string')
+    return typeof priority === 'string' ? `${status}, ${priority}` : status;
+  return '';
+}
+
+interface StoredAnalysis {
+  summary?: string;
+  probableCause?: string;
+  priority?: string;
+  priorityReason?: string;
+  nextSteps?: string[];
+  confidence?: string;
+}
+
+/** The newest AI analysis: what it found, or why it ended without a result. */
+function analysisLines(analysis: AiAnalysisRow, toolCalls: AiToolCallRow[]): string[] {
+  const cost = `$${analysis.costUsd.toFixed(4)}`;
+  const about = [analysis.trigger, analysis.model, cost].filter(Boolean).join(', ');
+  const result = analysis.analysis as StoredAnalysis | null;
+  if (analysis.status !== 'done' || !result) {
+    const why = analysis.error ? `: ${analysis.error}` : '';
+    return [`AI analysis:  ${analysis.status}${why} (${about})`];
+  }
+  const lines = [
+    `AI analysis (${about}):`,
+    `  Priority:   ${result.priority ?? '?'}, ${result.priorityReason ?? ''}`.trimEnd(),
+    `  Summary:    ${result.summary ?? ''}`,
+    `  Cause:      ${result.probableCause ?? ''} (${result.confidence ?? '?'} confidence)`,
+    '  Next steps:',
+    ...(result.nextSteps ?? []).map((step, i) => `    ${i + 1}. ${step}`),
+  ];
+  if (toolCalls.length > 0) {
+    lines.push(
+      `  Tools:      ${toolCalls.map((c) => `${c.tool}${c.ok ? '' : ' (failed)'}`).join(', ')}`,
+    );
+  }
+  return lines;
 }
 
 function statusDetail(incident: IncidentRow): string {
