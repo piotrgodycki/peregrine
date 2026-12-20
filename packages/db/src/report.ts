@@ -60,7 +60,7 @@ export interface MonthlyReport {
   /** Components running in a lower version somewhere than elsewhere in the inventory. */
   outdated: OutdatedComponent[];
   costs: {
-    /** AI analysis spend by month, oldest first, up to the report's month. */
+    /** Finished AI analyses and their spend by month, oldest first, up to the report's month. */
     ai: { month: string; analyses: number; costUsd: number }[];
     /** Incidents of cost rules opened in the month. */
     costIncidents: number;
@@ -144,7 +144,7 @@ export async function buildMonthlyReport(
         .filter((u) => u.month <= month)
         .slice(0, 6)
         .reverse()
-        .map(({ month: m, analyses, costUsd }) => ({ month: m, analyses, costUsd })),
+        .map(({ month: m, done, costUsd }) => ({ month: m, analyses: done, costUsd })),
       costIncidents: rows.filter((i) => i.ruleType === 'cost' && inMonth(i.openedAt)).length,
     },
   };
