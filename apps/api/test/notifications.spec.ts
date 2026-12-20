@@ -14,6 +14,7 @@ import { SMTPServer } from 'smtp-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadEnv } from '../src/config/env.js';
+import { NotificationDispatcher } from '../src/notifications/notification-dispatcher.js';
 import { loadValidConfig, syncConfig } from '../src/runtime/prepare.js';
 
 // Needs a Redis server: `docker compose up -d redis` locally, a service container in CI.
@@ -186,5 +187,20 @@ describe('notifications', () => {
     expect(mails[0]?.data.replace(/\r\n /g, ' ')).toContain(
       'Subject: [Peregrine] [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
     );
+  });
+
+  it("emails last month's report to the recipients on the 1st", async () => {
+    mails.length = 0;
+    await app.get(NotificationDispatcher).deliver(new Date('2027-01-01T06:00:00Z'));
+
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.to.sort()).toEqual(['anna@example.com', 'tomasz@example.com']);
+    const data = mails[0]?.data.replace(/\r\n /g, ' ') ?? '';
+    expect(data).toContain('Subject: [Peregrine] Monthly report: December 2026');
+    expect(data).toContain('Peregrine monthly report: December 2026');
+
+    // Later runs that day queue nothing more.
+    await app.get(NotificationDispatcher).deliver(new Date('2027-01-01T06:01:00Z'));
+    expect(mails).toHaveLength(1);
   });
 });

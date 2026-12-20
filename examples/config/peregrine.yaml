@@ -38,3 +38,9 @@ ai:
     perIncidentUsd: 1
     monthlyUsd: 50
   maxToolCalls: 10
+
+# A monthly report by email on the 1st: incidents, reaction times, outdated versions, costs.
+reports:
+  recipients:
+    - anna
+    - tomasz

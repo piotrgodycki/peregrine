@@ -11,7 +11,8 @@ each incident to the person who owns the project.
 > simulator, the inventory with events derived from readings, vulnerability
 > findings from OSV, incidents opened by rules, email and Slack notifications to the
 > owners, Jira issues that follow each incident, AI analysis of incidents with the project's
-> context, skills and read-only MCP tools, and an MCP server for Claude Code.
+> context, skills and read-only MCP tools, an MCP server for Claude Code, and a monthly
+> report.
 
 ## How it works
 
@@ -153,6 +154,16 @@ node packages/cli/dist/main.js dev setup shop-frontend --config examples/config 
 ```
 
 See [docs/mcp.md](docs/mcp.md) for the tools, tokens and setup.
+
+On the 1st of each month the people in `reports.recipients` get a report by email:
+incidents and reaction times per project, open vulnerabilities, outdated versions and
+AI costs:
+
+```sh
+node packages/cli/dist/main.js report 2026-12 --config examples/config
+```
+
+See [docs/reports.md](docs/reports.md) for the contents and the schedule.
 
 ## Development
 

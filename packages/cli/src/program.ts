@@ -21,6 +21,7 @@ import {
 } from './commands/incidents.js';
 import { aiUsageCommand } from './commands/ai.js';
 import { devSetupCommand } from './commands/dev-setup.js';
+import { reportCommand } from './commands/report.js';
 import {
   personTokenCreateCommand,
   personTokenListCommand,
@@ -370,6 +371,22 @@ export function buildProgram(): Command {
     .action(async (id: string, options: { databaseUrl?: string }) => {
       report(await incidentsAnalyzeCommand(id, options));
     });
+
+  program
+    .command('report')
+    .description("Print a month's report: incidents, reaction times, outdated versions and costs.")
+    .argument('[month]', 'YYYY-MM (default: last month)')
+    .option('--config <dir>', 'configuration repository root (default: $CONFIG_DIR or .)')
+    .option(...dbOption)
+    .option('--json', 'print the report data as JSON')
+    .action(
+      async (
+        month: string | undefined,
+        options: { config?: string; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await reportCommand(month, options));
+      },
+    );
 
   const ai = program.command('ai').description('AI analysis of incidents.');
 

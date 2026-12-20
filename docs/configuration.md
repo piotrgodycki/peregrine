@@ -11,7 +11,7 @@ A complete working example lives in [`examples/config`](../examples/config).
 
 ```text
 peregrine-config/
-  peregrine.yaml            # organization, roles, channels, integrations, AI analysis
+  peregrine.yaml            # organization, roles, channels, integrations, AI, reports
   people.yaml               # people who own projects or receive notifications
   rules.yaml                # default rules for every project (optional)
   projects/

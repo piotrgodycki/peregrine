@@ -34,7 +34,7 @@ export async function notificationsListCommand(
         ['ID', 'INCIDENT', 'KIND', 'CHANNEL', 'TO', 'STATUS', 'TRIES', 'CREATED', 'NOTE'],
         ...rows.map((n) => [
           String(n.id),
-          `#${n.incidentId}`,
+          n.incidentId === null ? `report ${n.reportMonth ?? ''}` : `#${n.incidentId}`,
           n.kind,
           n.channel,
           [...n.recipients, ...n.cc].join(', '),
