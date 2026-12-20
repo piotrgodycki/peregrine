@@ -1,0 +1,24 @@
+{
+  "name": "@peregrine/panel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Peregrine's read-only web panel: projects, servers, inventory, incidents and the deployed configuration.",
+  "type": "module",
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3001",
+    "start": "next start --port 3001",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@peregrine/db": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}
