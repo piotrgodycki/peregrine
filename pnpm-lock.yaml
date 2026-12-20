@@ -53,6 +53,9 @@ importers:
       '@peregrine/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@peregrine/jira':
+        specifier: workspace:*
+        version: link:../../packages/jira
       '@peregrine/notifications':
         specifier: workspace:*
         version: link:../../packages/notifications

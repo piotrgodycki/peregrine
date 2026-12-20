@@ -10,6 +10,7 @@ import {
   formatPlan,
   migrateDatabase,
 } from '@peregrine/db';
+import type { JiraClient } from '@peregrine/jira';
 import type { OsvClient } from '@peregrine/vulnerabilities';
 import type { Env } from '../config/env.js';
 
@@ -18,6 +19,8 @@ export interface Runtime {
   config: LoadedConfig;
   /** Replaces the OSV client built from `OSV_API_URL`; tests use a fake. */
   osv?: OsvClient;
+  /** Replaces the Jira client built from peregrine.yaml; tests use a fake. */
+  jira?: JiraClient;
 }
 
 export class InvalidConfigurationError extends Error {

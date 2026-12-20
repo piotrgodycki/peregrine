@@ -17,6 +17,7 @@
     "@nestjs/platform-fastify": "^12.7.2",
     "@peregrine/config": "workspace:*",
     "@peregrine/db": "workspace:*",
+    "@peregrine/jira": "workspace:*",
     "@peregrine/notifications": "workspace:*",
     "@peregrine/schema": "workspace:*",
     "@peregrine/vulnerabilities": "workspace:*",

@@ -6,3 +6,6 @@ export const PEREGRINE_CONFIG = Symbol('PEREGRINE_CONFIG');
 
 /** Injection token for the OSV client (`OsvClient` from @peregrine/vulnerabilities). */
 export const OSV_CLIENT = Symbol('OSV_CLIENT');
+
+/** Injection token for the Jira client (`JiraClient` from @peregrine/jira), or undefined without Jira. */
+export const JIRA_CLIENT = Symbol('JIRA_CLIENT');
