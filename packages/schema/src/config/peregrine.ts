@@ -94,6 +94,13 @@ export const peregrineFile = z.strictObject({
     })
     .default({ reopenWithin: '24h' }),
   ai: aiSettings.optional(),
+  /** A monthly report by email on the 1st of each month. */
+  reports: z
+    .strictObject({
+      /** People from people.yaml who get the report. */
+      recipients: z.array(slug).min(1),
+    })
+    .optional(),
 });
 
 export type PeregrineFile = z.infer<typeof peregrineFile>;

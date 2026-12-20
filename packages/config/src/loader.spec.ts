@@ -228,6 +228,19 @@ describe('loadConfig', () => {
   });
 });
 
+describe('monthly report', () => {
+  it('rejects a recipient who is not in people.yaml', async () => {
+    await edit('peregrine.yaml', (t) => t.replace('    - tomasz', '    - nobody'));
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeUndefined();
+    expect(issues).toMatchObject([
+      { path: 'reports.recipients[1]', message: 'person "nobody" is not in people.yaml' },
+    ]);
+  });
+});
+
 describe('AI settings of a project', () => {
   it('rejects tool rules for a server that mcp.json does not have', async () => {
     await edit('projects/shop-frontend/project.yaml', (t) => t.replace('    sentry:', '    jira:'));

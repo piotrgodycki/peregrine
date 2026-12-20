@@ -82,6 +82,19 @@ export async function loadConfig(root: string): Promise<LoadResult> {
   const globalRules = await readValidated('rules.yaml', rulesFile, { required: false });
 
   if (people) checkPeople(people.data, people.source, issues);
+  if (peregrine && people) {
+    const known = new Set(people.data.people.map((p) => p.id));
+    for (const [index, id] of (peregrine.data.reports?.recipients ?? []).entries()) {
+      if (!known.has(id)) {
+        issues.push(
+          peregrine.source.issueAt(
+            ['reports', 'recipients', index],
+            `person "${id}" is not in people.yaml`,
+          ),
+        );
+      }
+    }
+  }
   if (globalRules) checkRuleIds(globalRules.data.rules, globalRules.source, issues);
   if (globalRules && peregrine) {
     checkNotifyRoles(globalRules.data, globalRules.source, peregrine.data.roles, issues);
