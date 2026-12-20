@@ -65,15 +65,17 @@ export async function createPersonToken(
   return { id: row.id, personId, token, prefix };
 }
 
-/** The person a token belongs to, or undefined when it is unknown, revoked or their person was removed. */
-export async function verifyPersonToken(
+/**
+ * The person a token belongs to, or undefined when it is unknown, revoked or their person
+ * was removed. Only reads, so read-only consumers such as the web panel can use it.
+ */
+export async function findPersonByToken(
   db: Executor,
   token: string,
-  now: Date = new Date(),
-): Promise<{ personId: string; name: string } | undefined> {
+): Promise<{ tokenId: string; personId: string; name: string } | undefined> {
   if (!TOKEN_PATTERN.test(token)) return undefined;
   const [row] = await db
-    .select({ id: personTokens.id, personId: people.id, name: people.name })
+    .select({ tokenId: personTokens.id, personId: people.id, name: people.name })
     .from(personTokens)
     .innerJoin(people, eq(people.id, personTokens.personId))
     .where(
@@ -83,9 +85,19 @@ export async function verifyPersonToken(
         isNull(people.archivedAt),
       ),
     );
-  if (!row) return undefined;
-  await db.update(personTokens).set({ lastUsedAt: now }).where(eq(personTokens.id, row.id));
-  return { personId: row.personId, name: row.name };
+  return row;
+}
+
+/** Like findPersonByToken, and records when the token was last used. */
+export async function verifyPersonToken(
+  db: Executor,
+  token: string,
+  now: Date = new Date(),
+): Promise<{ personId: string; name: string } | undefined> {
+  const found = await findPersonByToken(db, token);
+  if (!found) return undefined;
+  await db.update(personTokens).set({ lastUsedAt: now }).where(eq(personTokens.id, found.tokenId));
+  return { personId: found.personId, name: found.name };
 }
 
 /** Revokes a token at once, by id or by the prefix `peregrine person token list` shows. */
