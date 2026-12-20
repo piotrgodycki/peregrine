@@ -476,3 +476,61 @@ export const jiraActions = pgTable(
     index('jira_actions_incident_idx').on(t.incidentId, t.id),
   ],
 );
+
+/**
+ * AI analyses of incidents. A row is queued in the transaction that changed the
+ * incident, and a worker runs it, so a crash or an API outage delays an analysis
+ * instead of losing it.
+ */
+export const aiAnalyses = pgTable(
+  'ai_analyses',
+  {
+    id: serial('id').primaryKey(),
+    incidentId: integer('incident_id')
+      .notNull()
+      .references(() => incidents.id),
+    /** `opened`, `reopened`, `escalated` or `manual`. */
+    trigger: text('trigger').notNull(),
+    /** `pending`, then `done`, `budget`, `refusal`, `invalid-output`, `skipped` or `failed`. */
+    status: text('status').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    /** While a worker runs the analysis, the time after which another may take it over. */
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull(),
+    model: text('model'),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+    cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+    costUsd: doublePrecision('cost_usd').notNull().default(0),
+    /** The summary, cause, priority and next steps, once done. */
+    analysis: jsonb('analysis'),
+    /** What masking replaced before anything left the central service, by kind. */
+    masked: jsonb('masked').notNull().default({}),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('ai_analyses_due_idx').on(t.status, t.nextAttemptAt),
+    index('ai_analyses_incident_idx').on(t.incidentId, t.id),
+    index('ai_analyses_created_idx').on(t.createdAt),
+  ],
+);
+
+/** Audit log of every MCP tool call an analysis made, masked as the model saw it. */
+export const aiToolCalls = pgTable(
+  'ai_tool_calls',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    analysisId: integer('analysis_id')
+      .notNull()
+      .references(() => aiAnalyses.id),
+    tool: text('tool').notNull(),
+    input: jsonb('input').notNull(),
+    ok: boolean('ok').notNull(),
+    output: text('output').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('ai_tool_calls_analysis_idx').on(t.analysisId, t.id)],
+);

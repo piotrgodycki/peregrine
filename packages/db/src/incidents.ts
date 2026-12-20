@@ -11,6 +11,7 @@ import {
 import { durationSeconds, type Rule } from '@peregrine/schema';
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Executor } from './database.js';
+import { enqueueAnalyses } from './ai.js';
 import { enqueueJiraActions, reopenUnconfirmedFixes } from './jira.js';
 import { enqueueNotifications } from './notifications.js';
 import {
@@ -50,6 +51,8 @@ export interface EvaluationSummary {
   notifications: number;
   /** Jira calls put in the outbox. */
   jiraActions: number;
+  /** AI analyses queued. */
+  aiAnalyses: number;
 }
 
 /** Rule types whose conditions the central service cannot observe yet. */
@@ -93,7 +96,8 @@ export async function evaluateProject(
     const jiraActions =
       (await enqueueJiraActions(tx, config, changes, now)) +
       (await reopenUnconfirmedFixes(tx, config, projectId, now));
-    return { ...summary, notifications, jiraActions };
+    const aiAnalyses = await enqueueAnalyses(tx, config, changes, now);
+    return { ...summary, notifications, jiraActions, aiAnalyses };
   });
 }
 
@@ -187,7 +191,7 @@ async function reconcile(
   reopenWithinMs: number,
   now: Date,
 ): Promise<{
-  summary: Omit<EvaluationSummary, 'notifications' | 'jiraActions'>;
+  summary: Omit<EvaluationSummary, 'notifications' | 'jiraActions' | 'aiAnalyses'>;
   changes: IncidentChange[];
 }> {
   const summary = { opened: 0, reopened: 0, updated: 0, resolved: 0 };
