@@ -3,9 +3,9 @@ export interface Pricing {
   input: number;
   output: number;
   /** Writing the prompt cache; 1.25 × input when not given. */
-  cacheWrite?: number;
+  cacheWrite?: number | undefined;
   /** Reading the prompt cache; 0.1 × input when not given. */
-  cacheRead?: number;
+  cacheRead?: number | undefined;
 }
 
 export interface TokenUsage {

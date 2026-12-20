@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { LoadedConfig } from '@peregrine/config';
 import { type EvaluationSummary, evaluateProject, type Executor } from '@peregrine/db';
+import { AiDispatcher } from '../ai/ai-dispatcher.js';
 import { JiraDispatcher } from '../jira/jira-dispatcher.js';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.js';
 import { DATABASE, PEREGRINE_CONFIG } from '../runtime/tokens.js';
@@ -19,6 +20,7 @@ export class IncidentEvaluator implements OnApplicationBootstrap {
     @Inject(PEREGRINE_CONFIG) private readonly config: LoadedConfig,
     private readonly notifications: NotificationDispatcher,
     private readonly jira: JiraDispatcher,
+    private readonly ai: AiDispatcher,
   ) {}
 
   /** The configuration may have changed rules since the last start. */
@@ -47,6 +49,7 @@ export class IncidentEvaluator implements OnApplicationBootstrap {
       }
       if (summary.notifications > 0) this.request('notification', this.notifications);
       if (summary.jiraActions > 0) this.request('Jira', this.jira);
+      if (summary.aiAnalyses > 0) this.request('AI analysis', this.ai);
       return summary;
     } catch (error) {
       this.logger.error(`Evaluating rules of ${projectId} failed: ${String(error)}`);
