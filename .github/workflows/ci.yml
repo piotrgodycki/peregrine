@@ -53,5 +53,12 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
+          target: api
           push: false
           tags: peregrine:ci
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: panel
+          push: false
+          tags: peregrine-panel:ci
