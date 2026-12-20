@@ -6,7 +6,12 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import type { LoadedConfig } from '@peregrine/config';
-import { type DeliveryResult, deliverDueNotifications, type Executor } from '@peregrine/db';
+import {
+  type DeliveryResult,
+  deliverDueNotifications,
+  type Executor,
+  queueMonthlyReport,
+} from '@peregrine/db';
 import type { Channel, OutgoingMessage } from '@peregrine/notifications';
 import { ENV, type Env } from '../config/env.js';
 import { OutboxWorker } from '../jobs/outbox-worker.js';
@@ -15,7 +20,8 @@ import { createChannels } from './channels.js';
 
 /**
  * Delivers the notification outbox in a BullMQ worker: right after an evaluation put
- * messages in it, and every minute for retries that came due.
+ * messages in it, and every minute for retries that came due. The minute run also
+ * queues last month's report early in a month.
  */
 @Injectable()
 export class NotificationDispatcher implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -48,9 +54,13 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     await this.worker?.requestDelivery();
   }
 
-  async deliver(): Promise<DeliveryResult> {
-    const result = await deliverDueNotifications(this.db, (channel, message) =>
-      this.send(channel, message),
+  async deliver(now?: Date): Promise<DeliveryResult> {
+    const month = await queueMonthlyReport(this.db, this.config, now ?? new Date());
+    if (month) this.logger.log(`Monthly report for ${month} queued`);
+    const result = await deliverDueNotifications(
+      this.db,
+      (channel, message) => this.send(channel, message),
+      now ? { now: () => now } : {},
     );
     if (result.sent + result.failed + result.retrying > 0) {
       this.logger.log(
