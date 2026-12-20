@@ -1,15 +1,6 @@
 import type { LoadedConfig } from '@peregrine/config';
 import { type Channel, createEmailChannel } from '@peregrine/notifications';
-import { secretName } from '@peregrine/schema';
-
-/** The value of `${secret:NAME}` from the environment; other strings as they are. */
-export function resolveSecret(
-  value: string,
-  env: Record<string, string | undefined>,
-): string | undefined {
-  const name = secretName(value);
-  return name === undefined ? value : env[name];
-}
+import { resolveSecret } from '../runtime/secrets.js';
 
 /** Channels configured in peregrine.yaml, by name. */
 export function createChannels(
