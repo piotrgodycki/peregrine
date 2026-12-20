@@ -115,6 +115,7 @@ describe('evaluateProject', () => {
       updated: 0,
       resolved: 0,
       notifications: 0,
+      jiraActions: 0,
     });
   });
 

@@ -154,6 +154,9 @@ importers:
       '@peregrine/inventory':
         specifier: workspace:*
         version: link:../inventory
+      '@peregrine/jira':
+        specifier: workspace:*
+        version: link:../jira
       '@peregrine/notifications':
         specifier: workspace:*
         version: link:../notifications

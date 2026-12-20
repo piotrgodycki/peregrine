@@ -24,6 +24,7 @@
   "dependencies": {
     "@peregrine/config": "workspace:*",
     "@peregrine/inventory": "workspace:*",
+    "@peregrine/jira": "workspace:*",
     "@peregrine/notifications": "workspace:*",
     "@peregrine/rules": "workspace:*",
     "@peregrine/schema": "workspace:*",
