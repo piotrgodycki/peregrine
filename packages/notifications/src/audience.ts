@@ -4,6 +4,8 @@ export interface Recipient {
   personId: string;
   name: string;
   email: string;
+  /** Slack member ID, for @mentions. */
+  slackUserId?: string;
 }
 
 /** Who is told about an incident: owners by role, and addresses copied for the project. */
@@ -27,7 +29,12 @@ export function audienceFor(config: LoadedConfig, projectId: string, ruleId: str
 
   const to = config.people.people
     .filter((person) => ids.has(person.id))
-    .map((person) => ({ personId: person.id, name: person.name, email: person.email }));
+    .map((person): Recipient => ({
+      personId: person.id,
+      name: person.name,
+      email: person.email,
+      ...(person.slack ? { slackUserId: person.slack.userId } : {}),
+    }));
   const addresses = new Set(to.map((r) => r.email.toLowerCase()));
   const cc = (project.project.notifications.email?.cc ?? []).filter(
     (email) => !addresses.has(email.toLowerCase()),
