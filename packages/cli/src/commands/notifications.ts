@@ -4,8 +4,11 @@ import {
   type DatabaseDependencies,
   type DatabaseOptions,
   defaultDependencies,
+  deliveryNote,
   formatDate,
   formatTable,
+  type OutboxListOptions,
+  parseOutboxFilter,
   withDatabase,
 } from './shared.js';
 
@@ -14,33 +17,15 @@ type Env = Record<string, string | undefined>;
 const STATUSES: readonly NotificationStatus[] = ['pending', 'sent', 'failed'];
 
 export async function notificationsListCommand(
-  options: DatabaseOptions & { status?: string[]; incident?: string; limit?: string },
+  options: DatabaseOptions & OutboxListOptions,
   env: Env = process.env,
   deps: DatabaseDependencies = defaultDependencies,
 ): Promise<CommandOutcome> {
-  const statuses = options.status?.flatMap((s) => s.split(',')).map((s) => s.trim());
-  if (
-    statuses &&
-    !statuses.every((s): s is NotificationStatus => (STATUSES as readonly string[]).includes(s))
-  ) {
-    return { ok: false, output: `✗ --status takes ${STATUSES.join(', ')}.` };
-  }
-  const incidentId =
-    options.incident === undefined ? undefined : Number(options.incident.replace(/^#/, ''));
-  if (incidentId !== undefined && (!Number.isInteger(incidentId) || incidentId < 1)) {
-    return { ok: false, output: '✗ --incident takes an incident number.' };
-  }
-  const limit = options.limit === undefined ? 50 : Number(options.limit);
-  if (!Number.isInteger(limit) || limit < 1) {
-    return { ok: false, output: '✗ --limit must be a positive whole number.' };
-  }
+  const parsed = parseOutboxFilter(options, STATUSES);
+  if (!('filter' in parsed)) return parsed;
 
   return withDatabase(options, env, deps, async (db) => {
-    const rows = await listNotifications(db, {
-      ...(statuses ? { statuses } : {}),
-      ...(incidentId ? { incidentId } : {}),
-      limit,
-    });
+    const rows = await listNotifications(db, parsed.filter);
     if (options.json) return { ok: true, output: JSON.stringify(rows, null, 2) };
     if (rows.length === 0) return { ok: true, output: 'No notifications.' };
     return {
@@ -56,11 +41,7 @@ export async function notificationsListCommand(
           n.status,
           String(n.attempts),
           formatDate(n.createdAt),
-          n.status === 'pending' && n.attempts > 0
-            ? `next try ${formatDate(n.nextAttemptAt)}: ${n.lastError ?? ''}`
-            : n.status === 'failed'
-              ? (n.lastError ?? '')
-              : '',
+          deliveryNote(n),
         ]),
       ]),
     };

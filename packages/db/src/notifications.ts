@@ -1,15 +1,19 @@
 import type { LoadedConfig } from '@peregrine/config';
-import { audienceFor, type OutgoingMessage, renderIncidentMessage } from '@peregrine/notifications';
+import {
+  audienceFor,
+  type IncidentSnapshot,
+  type OutgoingMessage,
+  renderIncidentMessage,
+} from '@peregrine/notifications';
 import { durationSeconds } from '@peregrine/schema';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { Executor } from './database.js';
-import type { IncidentChange } from './incidents.js';
+import type { IncidentChange, IncidentRow } from './incidents.js';
 import { notifications } from './schema.js';
+import { atLeast } from './severity.js';
 
 export type NotificationRow = typeof notifications.$inferSelect;
 export type NotificationStatus = 'pending' | 'sent' | 'failed';
-
-const SEVERITY_RANK: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 /** Seconds to wait after the 1st, 2nd… failed attempt; after the last one the message fails. */
 export const RETRY_DELAYS_SECONDS = [60, 300, 1800, 7200, 21_600] as const;
@@ -47,7 +51,7 @@ export async function enqueueNotifications(
       // Only those who heard about the problem hear that it is over.
       if (!history.some((n) => n.kind !== 'resolved')) continue;
     } else {
-      if ((SEVERITY_RANK[incident.severity] ?? 0) < (SEVERITY_RANK[minSeverity] ?? 0)) continue;
+      if (!atLeast(incident.severity, minSeverity)) continue;
       const last = history[0];
       if (
         change.kind === 'reopened' &&
@@ -60,22 +64,10 @@ export async function enqueueNotifications(
 
     const audience = audienceFor(config, incident.projectId, incident.ruleId);
     if (audience.to.length === 0 && audience.cc.length === 0) continue;
-    const project = config.projects.find((p) => p.id === incident.projectId);
-    const content = renderIncidentMessage(change.kind, {
-      id: incident.id,
-      projectId: incident.projectId,
-      projectName: project?.project.name ?? incident.projectId,
-      serverId: incident.serverId,
-      ruleId: incident.ruleId,
-      severity: incident.severity,
-      title: incident.title,
-      details: incident.details as Record<string, unknown>,
-      openedAt: incident.openedAt,
-      lastSeenAt: incident.lastSeenAt,
-      occurrences: incident.occurrences,
-      ...(change.previousSeverity ? { previousSeverity: change.previousSeverity } : {}),
-      resolution: incident.resolution,
-    });
+    const content = renderIncidentMessage(
+      change.kind,
+      incidentSnapshot(config, incident, change.previousSeverity),
+    );
 
     for (const channel of channels) {
       await db.insert(notifications).values({
@@ -94,6 +86,30 @@ export async function enqueueNotifications(
     }
   }
   return added;
+}
+
+/** What a message says about an incident. */
+export function incidentSnapshot(
+  config: LoadedConfig,
+  incident: IncidentRow,
+  previousSeverity?: string,
+): IncidentSnapshot {
+  const project = config.projects.find((p) => p.id === incident.projectId);
+  return {
+    id: incident.id,
+    projectId: incident.projectId,
+    projectName: project?.project.name ?? incident.projectId,
+    serverId: incident.serverId,
+    ruleId: incident.ruleId,
+    severity: incident.severity,
+    title: incident.title,
+    details: incident.details as Record<string, unknown>,
+    openedAt: incident.openedAt,
+    lastSeenAt: incident.lastSeenAt,
+    occurrences: incident.occurrences,
+    ...(previousSeverity ? { previousSeverity } : {}),
+    resolution: incident.resolution,
+  };
 }
 
 export interface DeliveryResult {

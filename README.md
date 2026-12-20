@@ -9,7 +9,8 @@ each incident to the person who owns the project.
 > today there is the service skeleton, the configuration format with its validator,
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
-> findings from OSV, incidents opened by rules, and email notifications to the owners.
+> findings from OSV, incidents opened by rules, email notifications to the owners, and
+> Jira issues that follow each incident.
 
 ## How it works
 
@@ -29,6 +30,7 @@ each incident to the person who owns the project.
 | `packages/schema`          | Shared contracts: configuration format and agent reading                      |
 | `packages/config`          | Loading and validating a configuration repository                             |
 | `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
+| `packages/jira`            | Jira Cloud client, Atlassian Document Format, webhook verification            |
 | `packages/notifications`   | Who is told about an incident, the message, and the email channel             |
 | `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents         |
 | `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                   |
@@ -117,6 +119,15 @@ node packages/cli/dist/main.js notifications
 ```
 
 See [docs/notifications.md](docs/notifications.md) for routing, timing and retries.
+
+Projects mapped to Jira get an issue per incident. An issue moved to Done is checked
+against the next reading, and reopened if the problem is still there:
+
+```sh
+node packages/cli/dist/main.js jira
+```
+
+See [docs/jira.md](docs/jira.md) for the mapping, the webhook and the issue lifecycle.
 
 ## Development
 

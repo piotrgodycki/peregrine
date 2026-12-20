@@ -37,10 +37,14 @@ const RESOLUTION: Record<string, string> = {
   'rule-removed': 'Its rule was removed from the configuration.',
 };
 
+const EMAIL_SIGNATURE =
+  'Peregrine. You get this as an owner of the project in a role the rule notifies.';
+
 /** Plain text that reads well in any mail client and, later, in a Teams card. */
 export function renderIncidentMessage(
   kind: NotificationKind,
   incident: IncidentSnapshot,
+  { signature = EMAIL_SIGNATURE }: { signature?: string } = {},
 ): MessageContent {
   const where = incident.serverId
     ? `${incident.projectId}/${incident.serverId}`
@@ -72,7 +76,7 @@ export function renderIncidentMessage(
       : [`Take it:    peregrine incidents ack ${incident.id} --by <you>`]),
     '',
     '-- ',
-    'Peregrine. You get this as an owner of the project in a role the rule notifies.',
+    signature,
   );
   return { subject, text: lines.join('\n') };
 }

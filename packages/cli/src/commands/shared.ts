@@ -57,3 +57,50 @@ export function formatTable(rows: string[][]): string {
     )
     .join('\n');
 }
+
+export interface OutboxListOptions {
+  status?: string[];
+  incident?: string;
+  limit?: string;
+}
+
+/** Checks `--status`, `--incident` and `--limit` of a command that lists an outbox. */
+export function parseOutboxFilter<S extends string>(
+  options: OutboxListOptions,
+  statuses: readonly S[],
+): { ok: true; filter: { statuses?: S[]; incidentId?: number; limit: number } } | CommandOutcome {
+  const requested = options.status?.flatMap((s) => s.split(',')).map((s) => s.trim());
+  if (requested && !requested.every((s): s is S => (statuses as readonly string[]).includes(s))) {
+    return { ok: false, output: `✗ --status takes ${statuses.join(', ')}.` };
+  }
+  const incidentId =
+    options.incident === undefined ? undefined : Number(options.incident.replace(/^#/, ''));
+  if (incidentId !== undefined && (!Number.isInteger(incidentId) || incidentId < 1)) {
+    return { ok: false, output: '✗ --incident takes an incident number.' };
+  }
+  const limit = options.limit === undefined ? 50 : Number(options.limit);
+  if (!Number.isInteger(limit) || limit < 1) {
+    return { ok: false, output: '✗ --limit must be a positive whole number.' };
+  }
+  return {
+    ok: true,
+    filter: {
+      ...(requested ? { statuses: requested } : {}),
+      ...(incidentId ? { incidentId } : {}),
+      limit,
+    },
+  };
+}
+
+/** What a person needs to know about an outbox entry's delivery. */
+export function deliveryNote(entry: {
+  status: string;
+  attempts: number;
+  nextAttemptAt: Date;
+  lastError: string | null;
+}): string {
+  if (entry.status === 'pending' && entry.attempts > 0) {
+    return `next try ${formatDate(entry.nextAttemptAt)}: ${entry.lastError ?? ''}`;
+  }
+  return entry.status === 'failed' ? (entry.lastError ?? '') : '';
+}

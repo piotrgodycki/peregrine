@@ -72,6 +72,21 @@ export {
   resolveIncident,
 } from './incidents.js';
 export {
+  applyJiraIssueEvent,
+  type CommentPayload,
+  type CreateIssuePayload,
+  deliverDueJiraActions,
+  getJiraIssue,
+  type JiraActionFilter,
+  type JiraActionKind,
+  type JiraActionRow,
+  type JiraActionStatus,
+  type JiraDeliveryResult,
+  type JiraEventOutcome,
+  type JiraIssueRow,
+  listJiraActions,
+} from './jira.js';
+export {
   deliverDueNotifications,
   type DeliveryResult,
   listNotifications,

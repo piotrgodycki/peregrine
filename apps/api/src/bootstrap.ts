@@ -15,7 +15,8 @@ export async function createApp(env: Env, runtime: Runtime): Promise<NestFastify
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env, runtime),
     new FastifyAdapter({ trustProxy: true, bodyLimit: env.INGEST_MAX_BODY_BYTES }),
-    { logger: logLevels(env) },
+    // Jira webhooks are verified against the exact bytes Jira signed.
+    { logger: logLevels(env), rawBody: true },
   );
   app.enableShutdownHooks();
   return app;

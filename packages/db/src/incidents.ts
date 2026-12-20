@@ -11,6 +11,7 @@ import {
 import { durationSeconds, type Rule } from '@peregrine/schema';
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Executor } from './database.js';
+import { enqueueJiraActions, reopenUnconfirmedFixes } from './jira.js';
 import { enqueueNotifications } from './notifications.js';
 import {
   advisories,
@@ -23,6 +24,7 @@ import {
   servers,
   serverStatus,
 } from './schema.js';
+import { severityRank } from './severity.js';
 
 // Any constant works; with the project's hash it serialises evaluations of one project.
 const EVALUATION_LOCK = 7_364_202;
@@ -46,6 +48,8 @@ export interface EvaluationSummary {
   resolved: number;
   /** Messages put in the outbox. */
   notifications: number;
+  /** Jira calls put in the outbox. */
+  jiraActions: number;
 }
 
 /** Rule types whose conditions the central service cannot observe yet. */
@@ -86,7 +90,10 @@ export async function evaluateProject(
       now,
     );
     const notifications = await enqueueNotifications(tx, config, changes, now);
-    return { ...summary, notifications };
+    const jiraActions =
+      (await enqueueJiraActions(tx, config, changes, now)) +
+      (await reopenUnconfirmedFixes(tx, config, projectId, now));
+    return { ...summary, notifications, jiraActions };
   });
 }
 
@@ -179,7 +186,10 @@ async function reconcile(
   silentServers: ReadonlySet<string>,
   reopenWithinMs: number,
   now: Date,
-): Promise<{ summary: Omit<EvaluationSummary, 'notifications'>; changes: IncidentChange[] }> {
+): Promise<{
+  summary: Omit<EvaluationSummary, 'notifications' | 'jiraActions'>;
+  changes: IncidentChange[];
+}> {
   const summary = { opened: 0, reopened: 0, updated: 0, resolved: 0 };
   const changes: IncidentChange[] = [];
   const unresolved = await db
@@ -194,7 +204,7 @@ async function reconcile(
       const refreshed = await refresh(db, current, observation);
       if (!refreshed) continue;
       summary.updated++;
-      if ((SEVERITY_RANK[refreshed.severity] ?? 0) > (SEVERITY_RANK[current.severity] ?? 0)) {
+      if (severityRank(refreshed.severity) > severityRank(current.severity)) {
         changes.push({
           kind: 'escalated',
           incident: refreshed,
@@ -467,8 +477,6 @@ export interface IncidentFilter {
   statuses?: IncidentStatus[];
   limit?: number;
 }
-
-const SEVERITY_RANK: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 const SEVERITY_ORDER = sql`case ${incidents.severity} when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end`;
 

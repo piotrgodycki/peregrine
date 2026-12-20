@@ -1,13 +1,15 @@
-import { type DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Logger, Module } from '@nestjs/common';
 import { createOsvClient } from '@peregrine/vulnerabilities';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
+import { jiraClientFor } from './jira/jira-client.js';
+import { JiraWebhookModule } from './jira/jira-webhook.module.js';
 import { IngestModule } from './ingest/ingest.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import type { Runtime } from './runtime/prepare.js';
-import { DATABASE, OSV_CLIENT, PEREGRINE_CONFIG } from './runtime/tokens.js';
+import { DATABASE, JIRA_CLIENT, OSV_CLIENT, PEREGRINE_CONFIG } from './runtime/tokens.js';
 import { VulnerabilitiesModule } from './vulnerabilities/vulnerabilities.module.js';
 
 @Module({})
@@ -21,6 +23,7 @@ export class AppModule {
         IncidentsModule,
         IngestModule,
         InventoryModule,
+        JiraWebhookModule,
         VulnerabilitiesModule,
       ],
       controllers: [HealthController],
@@ -28,11 +31,16 @@ export class AppModule {
         { provide: DATABASE, useValue: runtime.db },
         { provide: PEREGRINE_CONFIG, useValue: runtime.config },
         {
+          provide: JIRA_CLIENT,
+          useValue:
+            runtime.jira ?? jiraClientFor(runtime.config, process.env, new Logger('Peregrine')),
+        },
+        {
           provide: OSV_CLIENT,
           useValue: runtime.osv ?? createOsvClient({ baseUrl: env.OSV_API_URL }),
         },
       ],
-      exports: [DATABASE, PEREGRINE_CONFIG, OSV_CLIENT],
+      exports: [DATABASE, PEREGRINE_CONFIG, OSV_CLIENT, JIRA_CLIENT],
     };
   }
 }

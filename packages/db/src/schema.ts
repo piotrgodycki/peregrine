@@ -428,3 +428,51 @@ export const notifications = pgTable(
     index('notifications_incident_idx').on(t.incidentId, t.createdAt),
   ],
 );
+
+/** The Jira issue of an incident, once one was created. */
+export const jiraIssues = pgTable(
+  'jira_issues',
+  {
+    incidentId: integer('incident_id')
+      .primaryKey()
+      .references(() => incidents.id),
+    issueKey: text('issue_key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    /**
+     * When the issue was moved to a done status. The incident stays as it is until a
+     * reading confirms the fix; a reading that still sees the problem reopens the issue.
+     */
+    fixReportedAt: timestamp('fix_reported_at', { withTimezone: true }),
+    fixReportedBy: text('fix_reported_by'),
+  },
+  (t) => [uniqueIndex('jira_issues_key_idx').on(t.issueKey)],
+);
+
+/**
+ * Outbox of Jira calls, written in the transaction that changed the incident and
+ * delivered by a worker in order per incident, so a Jira outage loses nothing.
+ */
+export const jiraActions = pgTable(
+  'jira_actions',
+  {
+    id: serial('id').primaryKey(),
+    incidentId: integer('incident_id')
+      .notNull()
+      .references(() => incidents.id),
+    /** `create`, `comment` or `reopen`. */
+    kind: text('kind').notNull(),
+    /** For `create`: the issue fields; for the others: the comment. */
+    payload: jsonb('payload').notNull(),
+    /** `pending`, `done` or `failed`. */
+    status: text('status').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull(),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('jira_actions_due_idx').on(t.status, t.nextAttemptAt),
+    index('jira_actions_incident_idx').on(t.incidentId, t.id),
+  ],
+);
