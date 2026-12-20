@@ -11,17 +11,20 @@ A complete working example lives in [`examples/config`](../examples/config).
 
 ```text
 peregrine-config/
-  peregrine.yaml            # organization, roles, channels, integrations
+  peregrine.yaml            # organization, roles, channels, integrations, AI analysis
   people.yaml               # people who own projects or receive notifications
   rules.yaml                # default rules for every project (optional)
   projects/
     <project-id>/           # the directory name is the project id
-      project.yaml          # servers, owners by role, Slack and Teams channels, Jira mapping
+      project.yaml          # servers, owners by role, channels, Jira mapping, AI tool rules
       rules.yaml            # project-only rules and overrides of the defaults (optional)
       mcp.json              # MCP servers for incident analysis (optional)
       context.md            # what the AI should know about the project (optional)
       skills/<name>/SKILL.md  # Claude skills for diagnosing and fixing issues (optional)
 ```
+
+How the AI analysis uses `mcp.json`, `context.md` and skills is described in
+[ai.md](ai.md).
 
 Every YAML file starts with `version: 1`. Unknown fields are rejected, so a typo such as
 `onwers` fails validation instead of being silently ignored.
