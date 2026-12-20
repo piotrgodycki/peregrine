@@ -6,6 +6,8 @@ const ruleBase = {
   description: z.string().optional(),
   severity,
   enabled: z.boolean().default(true),
+  /** Owner roles told about the rule's incidents; every owner of the project when left out. */
+  notify: z.array(slug).min(1).optional(),
 };
 
 /** Raises an incident when a metric stays above (or below) a value for a while. */
@@ -66,6 +68,7 @@ export const ruleOverride = z.strictObject({
   id: slug,
   severity: severity.optional(),
   enabled: z.boolean().optional(),
+  notify: z.array(slug).min(1).optional(),
   value: z.number().optional(),
   for: duration.optional(),
   missingFor: duration.optional(),

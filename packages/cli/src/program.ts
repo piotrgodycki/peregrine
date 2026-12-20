@@ -18,6 +18,7 @@ import {
   incidentsResolveCommand,
   incidentsShowCommand,
 } from './commands/incidents.js';
+import { notificationsListCommand } from './commands/notifications.js';
 import { planCommand } from './commands/plan.js';
 import { validateCommand } from './commands/validate.js';
 import {
@@ -31,7 +32,7 @@ export const CLI_VERSION = '0.0.0';
 export function buildProgram(): Command {
   const program = new Command('peregrine')
     .description(
-      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities and incidents.',
+      'Validate and plan Peregrine configuration, manage agent tokens, query the inventory, vulnerabilities, incidents and notifications.',
     )
     .version(`${CLI_VERSION} (config format v${CONFIG_FORMAT_VERSION})`, '-v, --version');
 
@@ -286,6 +287,26 @@ export function buildProgram(): Command {
     .action(async (id: string, options: { by: string; note?: string; databaseUrl?: string }) => {
       report(await incidentsResolveCommand(id, options));
     });
+
+  program
+    .command('notifications')
+    .description('Messages about incidents in the outbox: pending, sent or failed, newest first.')
+    .option('--status <status...>', 'only pending, sent or failed')
+    .option('--incident <id>', 'only about this incident')
+    .option('--limit <n>', 'at most this many messages', '50')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (options: {
+        status?: string[];
+        incident?: string;
+        limit?: string;
+        databaseUrl?: string;
+        json?: boolean;
+      }) => {
+        report(await notificationsListCommand(options));
+      },
+    );
 
   const vulnerabilities = program
     .command('vulnerabilities')

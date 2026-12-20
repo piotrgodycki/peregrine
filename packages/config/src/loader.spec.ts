@@ -98,6 +98,24 @@ describe('loadConfig', () => {
     );
   });
 
+  it('rejects a rule that notifies a role peregrine.yaml does not define', async () => {
+    await edit('projects/shop-frontend/rules.yaml', (t) =>
+      t.replace(
+        '  - id: high-cpu\n    value: 75',
+        '  - id: high-cpu\n    value: 75\n    notify: [ops]',
+      ),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)).toMatchObject([
+      {
+        file: 'projects/shop-frontend/rules.yaml',
+        message: 'role "ops" is not defined in peregrine.yaml (roles: frontend, backend, devops)',
+      },
+    ]);
+  });
+
   it('rejects a credential written as plain text in mcp.json', async () => {
     await edit('projects/shop-frontend/mcp.json', (t) =>
       t.replace('Bearer ${secret:GITHUB_MCP_TOKEN}', 'Bearer ghp_abc123'),

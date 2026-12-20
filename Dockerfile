@@ -11,6 +11,7 @@ COPY packages/config/package.json packages/config/
 COPY packages/db/package.json packages/db/
 COPY packages/inventory/package.json packages/inventory/
 COPY packages/vulnerabilities/package.json packages/vulnerabilities/
+COPY packages/notifications/package.json packages/notifications/
 COPY packages/rules/package.json packages/rules/
 COPY packages/simulator/package.json packages/simulator/
 RUN pnpm install --frozen-lockfile

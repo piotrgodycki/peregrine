@@ -6,6 +6,7 @@ rules:
     type: heartbeat
     missingFor: 15m
     severity: high
+    notify: [devops]
 
   - id: high-cpu
     type: threshold
@@ -14,6 +15,7 @@ rules:
     value: 85
     for: 10m
     severity: medium
+    notify: [devops]
 
   - id: memory-high
     type: threshold
@@ -22,6 +24,7 @@ rules:
     value: 85
     for: 5m
     severity: medium
+    notify: [devops]
 
   - id: disk-almost-full
     type: threshold
@@ -29,6 +32,7 @@ rules:
     operator: '>='
     value: 90
     severity: high
+    notify: [devops]
 
   - id: replication-queue-stuck
     description: AEM replication queue (or overdue WP-Cron events) keeps growing
@@ -38,6 +42,7 @@ rules:
     value: 100
     for: 15m
     severity: high
+    notify: [backend, devops]
 
   - id: errors-spike
     type: threshold
@@ -46,6 +51,7 @@ rules:
     value: 20
     for: 5m
     severity: high
+    notify: [frontend, backend]
 
   - id: known-vulnerability
     type: vulnerability

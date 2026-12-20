@@ -1,0 +1,156 @@
+import 'reflect-metadata';
+import type { AddressInfo } from 'node:net';
+import { PGlite } from '@electric-sql/pglite';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { LoadedConfig } from '@peregrine/config';
+import { createAgentToken, listNotifications, MIGRATIONS_FOLDER, schema } from '@peregrine/db';
+import { Simulation } from '@peregrine/simulator';
+import type { OsvClient } from '@peregrine/vulnerabilities';
+import { Queue } from 'bullmq';
+import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { SMTPServer } from 'smtp-server';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/bootstrap.js';
+import { loadEnv } from '../src/config/env.js';
+import { loadValidConfig, syncConfig } from '../src/runtime/prepare.js';
+
+// Needs a Redis server: `docker compose up -d redis` locally, a service container in CI.
+const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
+const EXAMPLE = new URL('../../../examples/config', import.meta.url).pathname;
+const silent = { log() {}, warn() {}, error() {} };
+
+interface Mail {
+  to: string[];
+  user: string | undefined;
+  data: string;
+}
+
+async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const value = await read();
+    if (done(value) || Date.now() > deadline) return value;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
+describe('email notifications', () => {
+  const prefix = `peregrine-test-${process.pid}-${Date.now()}`;
+  const mails: Mail[] = [];
+  let smtp: SMTPServer;
+  let app: NestFastifyApplication;
+  let client: PGlite;
+  let db: PgliteDatabase<typeof schema>;
+
+  beforeAll(async () => {
+    smtp = new SMTPServer({
+      authOptional: true,
+      disabledCommands: ['STARTTLS'],
+      // Closing waits for open connections at most this long.
+      closeTimeout: 1000,
+      onAuth(auth, _session, callback) {
+        callback(null, { user: `${auth.username}:${auth.password ?? ''}` });
+      },
+      onData(stream, session, callback) {
+        let data = '';
+        stream.on('data', (chunk: Buffer) => (data += chunk.toString()));
+        stream.on('end', () => {
+          mails.push({
+            to: session.envelope.rcptTo.map((r) => r.address),
+            user: session.user as string | undefined,
+            data,
+          });
+          callback();
+        });
+      },
+    });
+    await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+    const { port } = smtp.server.address() as AddressInfo;
+    // The example's SMTP password is ${secret:SMTP_PASSWORD}.
+    process.env.SMTP_PASSWORD = 'from-the-environment';
+
+    const env = loadEnv({
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'fatal',
+      DATABASE_URL: 'postgresql://peregrine:peregrine@localhost:5432/peregrine',
+      REDIS_URL,
+      JOBS_PREFIX: prefix,
+      CONFIG_DIR: EXAMPLE,
+      AGENT_SILENCE_CHECK_SECONDS: '0',
+    });
+    client = new PGlite();
+    db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    const loaded = await loadValidConfig(env.CONFIG_DIR, silent);
+    const email = loaded.peregrine.channels.email;
+    if (!email) throw new Error('the example configures email');
+    const config: LoadedConfig = {
+      ...loaded,
+      peregrine: {
+        ...loaded.peregrine,
+        channels: { email: { ...email, smtp: { ...email.smtp, host: '127.0.0.1', port } } },
+      },
+    };
+    await syncConfig(db, config, undefined, silent);
+    // The scheduled vulnerability scan also runs; it must not reach the real OSV.
+    const osv: OsvClient = {
+      queryBatch: (queries) => Promise.resolve(queries.map(() => [])),
+      getAdvisory: (id) => Promise.reject(new Error(`no ${id}`)),
+    };
+    app = await createApp(env, { db, config, osv });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    for (const name of ['notifications', 'vulnerabilities']) {
+      const queue = new Queue(name, { connection: { url: REDIS_URL }, prefix });
+      await queue.obliterate({ force: true });
+      await queue.close();
+    }
+    await client.close();
+    await new Promise<void>((resolve) => {
+      smtp.close(() => {
+        resolve();
+      });
+    });
+    delete process.env.SMTP_PASSWORD;
+  });
+
+  it('emails the owner in the rule’s role when a watched process stays down', async () => {
+    const { token } = await createAgentToken(db, 'shop-frontend', 'web-2');
+    const sim = new Simulation({
+      profile: 'node',
+      scenario: 'outage',
+      hostname: 'shop-web-2.example.com',
+      intervalSeconds: 60,
+      seed: 4,
+    });
+    // checkout-queue-stopped: checkout-worker down for 2m, critical, notifies devops (tomasz).
+    const start = Date.now() - 3 * 60_000;
+    for (let minute = 0; minute < 3; minute++) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/v1/ingest',
+        headers: { authorization: `Bearer ${token}` },
+        payload: sim.next(new Date(start + minute * 60_000)),
+      });
+      expect(response.statusCode).toBe(202);
+    }
+
+    const sent = await eventually(
+      () => listNotifications(db, { statuses: ['sent'] }),
+      (rows) => rows.length > 0,
+    );
+    expect(sent).toMatchObject([{ kind: 'opened', recipients: ['tomasz@example.com'] }]);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.to).toEqual(['tomasz@example.com']);
+    expect(mails[0]?.user).toBe('peregrine@example.com:from-the-environment');
+    // Long headers are folded onto the next line.
+    expect(mails[0]?.data.replace(/\r\n /g, ' ')).toContain(
+      'Subject: [Peregrine] [CRITICAL] shop-frontend: checkout-worker is failed on web-2',
+    );
+  });
+});

@@ -83,6 +83,9 @@ export async function loadConfig(root: string): Promise<LoadResult> {
 
   if (people) checkPeople(people.data, people.source, issues);
   if (globalRules) checkRuleIds(globalRules.data.rules, globalRules.source, issues);
+  if (globalRules && peregrine) {
+    checkNotifyRoles(globalRules.data, globalRules.source, peregrine.data.roles, issues);
+  }
   if (globalRules && globalRules.data.overrides.length > 0) {
     issues.push(
       globalRules.source.issueAt(['overrides'], 'overrides belong in project rules.yaml files'),
@@ -141,6 +144,8 @@ export async function loadConfig(root: string): Promise<LoadResult> {
       }
     }
     if (rules) checkProjectRules(rules.data, rules.source, globalRules?.data, issues);
+    if (rules && peregrine)
+      checkNotifyRoles(rules.data, rules.source, peregrine.data.roles, issues);
 
     projects.push({
       id,
@@ -274,6 +279,30 @@ function checkProject(
   }
 }
 
+/** Roles a rule notifies must be roles of the organization. */
+function checkNotifyRoles(
+  rules: RulesFile,
+  source: SourceFile,
+  roles: readonly string[],
+  issues: ConfigIssue[],
+) {
+  const entries = [
+    ...rules.rules.map((rule, index) => ({ path: ['rules', index], notify: rule.notify })),
+    ...rules.overrides.map((o, index) => ({ path: ['overrides', index], notify: o.notify })),
+  ];
+  for (const { path, notify } of entries) {
+    for (const [index, role] of (notify ?? []).entries()) {
+      if (roles.includes(role)) continue;
+      issues.push(
+        source.issueAt(
+          [...path, 'notify', index],
+          `role "${role}" is not defined in peregrine.yaml (roles: ${roles.join(', ')})`,
+        ),
+      );
+    }
+  }
+}
+
 function checkRuleIds(rules: RulesFile['rules'], source: SourceFile, issues: ConfigIssue[]) {
   const ids = new Set<string>();
   for (const [index, rule] of rules.entries()) {
@@ -326,7 +355,7 @@ function checkProjectRules(
     }
     const allowed = OVERRIDABLE[base.type] ?? new Set<string>();
     for (const field of Object.keys(override)) {
-      if (['id', 'severity', 'enabled'].includes(field) || allowed.has(field)) continue;
+      if (['id', 'severity', 'enabled', 'notify'].includes(field) || allowed.has(field)) continue;
       issues.push(
         source.issueAt(
           ['overrides', index, field],

@@ -38,15 +38,17 @@ export const peregrineFile = z.strictObject({
     .default({}),
   notifications: z
     .strictObject({
+      /** Incidents below this severity are not sent. */
+      minSeverity: severity.default('medium'),
       /** Incidents at or above this severity are also sent by email as a fallback. */
       emailFallbackFrom: severity.default('critical'),
-      /** Do not notify again about the same incident within this window. */
+      /** A reopened incident is not announced again within this time after its last message. */
       cooldown: z
         .string()
         .regex(/^[1-9][0-9]*(m|h)$/)
         .default('1h'),
     })
-    .default({ emailFallbackFrom: 'critical', cooldown: '1h' }),
+    .default({ minSeverity: 'medium', emailFallbackFrom: 'critical', cooldown: '1h' }),
   incidents: z
     .strictObject({
       /**

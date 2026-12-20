@@ -11,6 +11,7 @@ import {
 import { durationSeconds, type Rule } from '@peregrine/schema';
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Executor } from './database.js';
+import { enqueueNotifications } from './notifications.js';
 import {
   advisories,
   findings,
@@ -30,11 +31,21 @@ export type IncidentStatus = 'open' | 'acknowledged' | 'resolved';
 export type IncidentRow = typeof incidents.$inferSelect;
 export type IncidentEventRow = typeof incidentEvents.$inferSelect;
 
+/** An incident change people may need to hear about. */
+export interface IncidentChange {
+  kind: 'opened' | 'reopened' | 'escalated' | 'resolved';
+  incident: IncidentRow;
+  /** For `escalated`. */
+  previousSeverity?: string;
+}
+
 export interface EvaluationSummary {
   opened: number;
   reopened: number;
   updated: number;
   resolved: number;
+  /** Messages put in the outbox. */
+  notifications: number;
 }
 
 /** Rule types whose conditions the central service cannot observe yet. */
@@ -65,7 +76,17 @@ export async function evaluateProject(
       await loadFindings(tx, projectId),
     );
     const firing = await updateConditions(tx, projectId, observations);
-    return reconcile(tx, projectId, rules, firing, new Set(silentServers), reopenWithinMs, now);
+    const { summary, changes } = await reconcile(
+      tx,
+      projectId,
+      rules,
+      firing,
+      new Set(silentServers),
+      reopenWithinMs,
+      now,
+    );
+    const notifications = await enqueueNotifications(tx, config, changes, now);
+    return { ...summary, notifications };
   });
 }
 
@@ -158,8 +179,9 @@ async function reconcile(
   silentServers: ReadonlySet<string>,
   reopenWithinMs: number,
   now: Date,
-): Promise<EvaluationSummary> {
-  const summary: EvaluationSummary = { opened: 0, reopened: 0, updated: 0, resolved: 0 };
+): Promise<{ summary: Omit<EvaluationSummary, 'notifications'>; changes: IncidentChange[] }> {
+  const summary = { opened: 0, reopened: 0, updated: 0, resolved: 0 };
+  const changes: IncidentChange[] = [];
   const unresolved = await db
     .select()
     .from(incidents)
@@ -169,15 +191,24 @@ async function reconcile(
   for (const [key, observation] of firing) {
     const current = byKey.get(key);
     if (current) {
-      if (await refresh(db, current, observation)) summary.updated++;
+      const refreshed = await refresh(db, current, observation);
+      if (!refreshed) continue;
+      summary.updated++;
+      if ((SEVERITY_RANK[refreshed.severity] ?? 0) > (SEVERITY_RANK[current.severity] ?? 0)) {
+        changes.push({
+          kind: 'escalated',
+          incident: refreshed,
+          previousSeverity: current.severity,
+        });
+      }
       continue;
     }
     const recent = await recentlyResolved(db, projectId, observation, now, reopenWithinMs);
     if (recent) {
-      await reopen(db, recent, observation, now);
+      changes.push({ kind: 'reopened', incident: await reopen(db, recent, observation, now) });
       summary.reopened++;
     } else {
-      await open(db, projectId, observation, now);
+      changes.push({ kind: 'opened', incident: await open(db, projectId, observation, now) });
       summary.opened++;
     }
   }
@@ -186,7 +217,10 @@ async function reconcile(
   for (const incident of unresolved) {
     if (firing.has(conditionKey(incident))) continue;
     if (!ruleIds.has(incident.ruleId)) {
-      await resolve(db, incident, now, 'rule-removed');
+      changes.push({
+        kind: 'resolved',
+        incident: await resolve(db, incident, now, 'rule-removed'),
+      });
       summary.resolved++;
       continue;
     }
@@ -194,13 +228,18 @@ async function reconcile(
     if (UNOBSERVED.has(incident.ruleType as Rule['type'])) continue;
     if (FROM_READINGS.has(incident.ruleType) && silentServers.has(incident.serverId ?? ''))
       continue;
-    await resolve(db, incident, now, 'cleared');
+    changes.push({ kind: 'resolved', incident: await resolve(db, incident, now, 'cleared') });
     summary.resolved++;
   }
-  return summary;
+  return { summary, changes };
 }
 
-async function open(db: Executor, projectId: string, o: Observation, now: Date): Promise<void> {
+async function open(
+  db: Executor,
+  projectId: string,
+  o: Observation,
+  now: Date,
+): Promise<IncidentRow> {
   const [created] = await db
     .insert(incidents)
     .values({
@@ -214,23 +253,29 @@ async function open(db: Executor, projectId: string, o: Observation, now: Date):
       title: o.title,
       details: o.details,
       occurrences: 1,
-      openedAt: now,
+      // When the condition was seen firing, which a late or backfilled reading puts in the past.
+      openedAt: o.observedAt,
       lastSeenAt: o.observedAt,
     })
-    .returning({ id: incidents.id });
-  if (created)
-    await record(db, created.id, 'opened', now, { title: o.title, severity: o.severity });
+    .returning();
+  if (!created) throw new Error('inserting an incident returned no row');
+  await record(db, created.id, 'opened', now, { title: o.title, severity: o.severity });
+  return created;
 }
 
 /** Counts a new sighting and follows changes in severity, title and details. */
-async function refresh(db: Executor, incident: IncidentRow, o: Observation): Promise<boolean> {
+async function refresh(
+  db: Executor,
+  incident: IncidentRow,
+  o: Observation,
+): Promise<IncidentRow | undefined> {
   const newer = o.observedAt > incident.lastSeenAt;
   const severityChanged = o.severity !== incident.severity;
   const described =
     o.title !== incident.title || canonical(o.details) !== canonical(incident.details);
-  if (!newer && !severityChanged && !described) return false;
+  if (!newer && !severityChanged && !described) return undefined;
 
-  await db
+  const [updated] = await db
     .update(incidents)
     .set({
       severity: o.severity,
@@ -238,14 +283,15 @@ async function refresh(db: Executor, incident: IncidentRow, o: Observation): Pro
       details: o.details,
       ...(newer ? { occurrences: incident.occurrences + 1, lastSeenAt: o.observedAt } : {}),
     })
-    .where(eq(incidents.id, incident.id));
+    .where(eq(incidents.id, incident.id))
+    .returning();
   if (severityChanged) {
     await record(db, incident.id, 'severity_changed', o.observedAt, {
       from: incident.severity,
       to: o.severity,
     });
   }
-  return true;
+  return updated;
 }
 
 /** JSON with sorted keys, since jsonb does not keep the order the details were written in. */
@@ -281,8 +327,13 @@ async function recentlyResolved(
   return found;
 }
 
-async function reopen(db: Executor, incident: IncidentRow, o: Observation, now: Date) {
-  await db
+async function reopen(
+  db: Executor,
+  incident: IncidentRow,
+  o: Observation,
+  now: Date,
+): Promise<IncidentRow> {
+  const [updated] = await db
     .update(incidents)
     .set({
       status: 'open',
@@ -298,8 +349,10 @@ async function reopen(db: Executor, incident: IncidentRow, o: Observation, now: 
       resolution: null,
       reopenCount: incident.reopenCount + 1,
     })
-    .where(eq(incidents.id, incident.id));
+    .where(eq(incidents.id, incident.id))
+    .returning();
   await record(db, incident.id, 'reopened', now, { resolvedAt: incident.resolvedAt });
+  return updated ?? incident;
 }
 
 async function resolve(
@@ -307,12 +360,14 @@ async function resolve(
   incident: IncidentRow,
   now: Date,
   resolution: 'cleared' | 'rule-removed',
-): Promise<void> {
-  await db
+): Promise<IncidentRow> {
+  const [updated] = await db
     .update(incidents)
     .set({ status: 'resolved', resolvedAt: now, resolution })
-    .where(eq(incidents.id, incident.id));
+    .where(eq(incidents.id, incident.id))
+    .returning();
   await record(db, incident.id, 'resolved', now, { resolution });
+  return updated ?? incident;
 }
 
 async function record(
@@ -412,6 +467,8 @@ export interface IncidentFilter {
   statuses?: IncidentStatus[];
   limit?: number;
 }
+
+const SEVERITY_RANK: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 const SEVERITY_ORDER = sql`case ${incidents.severity} when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end`;
 

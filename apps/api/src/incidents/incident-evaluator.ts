@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { LoadedConfig } from '@peregrine/config';
 import { type EvaluationSummary, evaluateProject, type Executor } from '@peregrine/db';
+import { NotificationDispatcher } from '../notifications/notification-dispatcher.js';
 import { DATABASE, PEREGRINE_CONFIG } from '../runtime/tokens.js';
 
 /**
@@ -15,6 +16,7 @@ export class IncidentEvaluator implements OnApplicationBootstrap {
   constructor(
     @Inject(DATABASE) private readonly db: Executor,
     @Inject(PEREGRINE_CONFIG) private readonly config: LoadedConfig,
+    private readonly notifications: NotificationDispatcher,
   ) {}
 
   /** The configuration may have changed rules since the last start. */
@@ -41,10 +43,18 @@ export class IncidentEvaluator implements OnApplicationBootstrap {
           `${projectId}: ${summary.opened} opened, ${summary.reopened} reopened, ${summary.resolved} resolved`,
         );
       }
+      if (summary.notifications > 0) this.requestDelivery();
       return summary;
     } catch (error) {
       this.logger.error(`Evaluating rules of ${projectId} failed: ${String(error)}`);
       return undefined;
     }
+  }
+
+  /** The minute schedule delivers what a lost request leaves behind. */
+  private requestDelivery(): void {
+    this.notifications.requestDelivery().catch((error: unknown) => {
+      this.logger.error(`Could not request notification delivery: ${String(error)}`);
+    });
   }
 }

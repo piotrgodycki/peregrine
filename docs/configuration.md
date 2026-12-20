@@ -65,6 +65,9 @@ Rule types: `threshold`, `heartbeat`, `process`, `vulnerability` and `cost`. An 
 may change `severity`, `enabled` and the fields of its rule type, such as `value` and `for`
 for a threshold. See [incidents](incidents.md) for what each rule checks.
 
+`notify` names the owner roles told about a rule's incidents; see
+[notifications](notifications.md).
+
 A resolved incident whose problem comes back within `incidents.reopenWithin` is reopened
 instead of a new one being opened:
 
