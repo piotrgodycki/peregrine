@@ -20,6 +20,12 @@ import {
   incidentsShowCommand,
 } from './commands/incidents.js';
 import { aiUsageCommand } from './commands/ai.js';
+import { devSetupCommand } from './commands/dev-setup.js';
+import {
+  personTokenCreateCommand,
+  personTokenListCommand,
+  personTokenRevokeCommand,
+} from './commands/person-token.js';
 import { jiraListCommand } from './commands/jira.js';
 import { notificationsListCommand } from './commands/notifications.js';
 import { planCommand } from './commands/plan.js';
@@ -151,6 +157,71 @@ export function buildProgram(): Command {
     .option('--json', 'print the result as JSON')
     .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
       report(await tokenRevokeCommand(id, options));
+    });
+
+  program
+    .command('dev')
+    .description('Set up a developer machine.')
+    .command('setup')
+    .description(
+      "Write .mcp.json for Claude Code with Peregrine's MCP server and the project's MCP servers.",
+    )
+    .argument('<project>', 'project id')
+    .option('--config <dir>', 'configuration repository root', '.')
+    .option('--url <url>', 'central service URL (default: $PEREGRINE_URL)')
+    .option('--out <file>', 'file to write; servers under other names are kept', '.mcp.json')
+    .option('--skills', "also copy the project's skills to .claude/skills next to the file")
+    .action(
+      async (
+        project: string,
+        options: { config: string; url?: string; out: string; skills?: boolean },
+      ) => {
+        const { ok, output } = await devSetupCommand(project, options);
+        program.configureOutput().writeOut?.(`${output}\n`);
+        if (!ok) process.exitCode = 1;
+      },
+    );
+
+  const personToken = program
+    .command('person')
+    .description('Work with the people from people.yaml.')
+    .command('token')
+    .description('Issue, list and revoke the tokens people use with the MCP server.');
+
+  personToken
+    .command('create')
+    .description('Issue an MCP token for a person in the deployed configuration. Shown only once.')
+    .argument('<person>', 'person id from people.yaml')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (person: string, options: { databaseUrl?: string; json?: boolean }) => {
+      report(await personTokenCreateCommand(person, options));
+    });
+
+  personToken
+    .command('list')
+    .description('List person tokens by prefix. The tokens themselves are never stored.')
+    .argument('[person]', 'only tokens of this person')
+    .option('--all', 'include revoked tokens')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        person: string | undefined,
+        options: { all?: boolean; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await personTokenListCommand(person, options));
+      },
+    );
+
+  personToken
+    .command('revoke')
+    .description('Revoke a person token at once.')
+    .argument('<token>', 'token id or prefix (from `peregrine person token list`)')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
+      report(await personTokenRevokeCommand(id, options));
     });
 
   const inventory = program

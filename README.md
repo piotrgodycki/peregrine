@@ -10,8 +10,8 @@ each incident to the person who owns the project.
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
 > findings from OSV, incidents opened by rules, email and Slack notifications to the
-> owners, Jira issues that follow each incident, and AI analysis of incidents with the
-> project's context, skills and read-only MCP tools.
+> owners, Jira issues that follow each incident, AI analysis of incidents with the project's
+> context, skills and read-only MCP tools, and an MCP server for Claude Code.
 
 ## How it works
 
@@ -142,6 +142,17 @@ node packages/cli/dist/main.js ai usage
 ```
 
 See [docs/ai.md](docs/ai.md) for the settings, masking, tool rules and budgets.
+
+Peregrine is also an MCP server. One command connects Claude Code in a project's
+repository to Peregrine and to the project's own MCP servers, so a fix starts from the
+incident, its logs, its analysis and the project's skills:
+
+```sh
+node packages/cli/dist/main.js person token create anna
+node packages/cli/dist/main.js dev setup shop-frontend --config examples/config --url http://localhost:3000 --skills
+```
+
+See [docs/mcp.md](docs/mcp.md) for the tools, tokens and setup.
 
 ## Development
 

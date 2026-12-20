@@ -534,3 +534,26 @@ export const aiToolCalls = pgTable(
   },
   (t) => [index('ai_tool_calls_analysis_idx').on(t.analysisId, t.id)],
 );
+
+/**
+ * Credentials people use with Peregrine's MCP server, for example from Claude Code.
+ * Like agent tokens, only a SHA-256 hash and a short prefix are stored.
+ */
+export const personTokens = pgTable(
+  'person_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => people.id),
+    tokenHash: text('token_hash').notNull(),
+    tokenPrefix: text('token_prefix').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('person_tokens_token_hash_idx').on(t.tokenHash),
+    index('person_tokens_person_idx').on(t.personId),
+  ],
+);

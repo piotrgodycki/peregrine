@@ -4,6 +4,7 @@ import {
   connect,
   type Executor,
   IncidentError,
+  PersonTokenError,
 } from '@peregrine/db';
 
 export interface DatabaseOptions {
@@ -42,7 +43,8 @@ export async function withDatabase(
     if (
       error instanceof AgentTokenError ||
       error instanceof IncidentError ||
-      error instanceof AiAnalysisError
+      error instanceof AiAnalysisError ||
+      error instanceof PersonTokenError
     )
       return { ok: false, output: `✗ ${error.message}` };
     throw error;
