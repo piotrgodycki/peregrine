@@ -128,3 +128,15 @@ export {
   revokePersonToken,
   verifyPersonToken,
 } from './person-tokens.js';
+export {
+  buildMonthlyReport,
+  type Durations,
+  type IncidentStats,
+  type MonthlyReport,
+  monthRange,
+  type OutdatedComponent,
+  previousMonth,
+  queueMonthlyReport,
+  type ReportFinding,
+} from './report.js';
+export { formatMinutes, renderMonthlyReport } from './report-text.js';

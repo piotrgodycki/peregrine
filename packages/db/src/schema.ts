@@ -405,11 +405,12 @@ export const notifications = pgTable(
   'notifications',
   {
     id: serial('id').primaryKey(),
-    incidentId: integer('incident_id')
-      .notNull()
-      .references(() => incidents.id),
-    /** `opened`, `reopened`, `escalated` or `resolved`. */
+    /** Empty for a monthly report. */
+    incidentId: integer('incident_id').references(() => incidents.id),
+    /** `opened`, `reopened`, `escalated`, `resolved` or `report`. */
     kind: text('kind').notNull(),
+    /** For a monthly report: its month, `YYYY-MM`. */
+    reportMonth: text('report_month'),
     channel: text('channel').notNull(),
     recipients: text('recipients').array().notNull(),
     cc: text('cc').array().notNull(),
@@ -426,6 +427,10 @@ export const notifications = pgTable(
   (t) => [
     index('notifications_due_idx').on(t.status, t.nextAttemptAt),
     index('notifications_incident_idx').on(t.incidentId, t.createdAt),
+    // One report per month, however many workers race to queue it.
+    uniqueIndex('notifications_report_month_idx')
+      .on(t.reportMonth)
+      .where(sql`${t.kind} = 'report'`),
   ],
 );
 
