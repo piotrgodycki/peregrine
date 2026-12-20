@@ -34,13 +34,12 @@ export default async function IncidentsPage({
   ]);
 
   const href = (next: { status?: string; project?: string | undefined }) => {
-    const params = new URLSearchParams();
+    const query: Record<string, string> = {};
     const s = next.status ?? status;
-    if (s !== 'unresolved') params.set('status', s);
+    if (s !== 'unresolved') query.status = s;
     const p = 'project' in next ? next.project : project;
-    if (p) params.set('project', p);
-    const search = params.toString();
-    return search ? `/incidents?${search}` : '/incidents';
+    if (p) query.project = p;
+    return { pathname: '/incidents' as const, query };
   };
 
   return (
@@ -50,7 +49,7 @@ export default async function IncidentsPage({
         {VIEWS.map((view) => (
           <Link
             key={view.status}
-            href={href({ status: view.status }) as '/incidents'}
+            href={href({ status: view.status })}
             aria-current={view.status === status ? 'page' : undefined}
           >
             {view.label}
@@ -58,16 +57,13 @@ export default async function IncidentsPage({
         ))}
       </nav>
       <nav className="filters" aria-label="Project">
-        <Link
-          href={href({ project: undefined }) as '/incidents'}
-          aria-current={project ? undefined : 'page'}
-        >
+        <Link href={href({ project: undefined })} aria-current={project ? undefined : 'page'}>
           All projects
         </Link>
         {projects.map((p) => (
           <Link
             key={p.id}
-            href={href({ project: p.id }) as '/incidents'}
+            href={href({ project: p.id })}
             aria-current={p.id === project ? 'page' : undefined}
           >
             {p.name}
