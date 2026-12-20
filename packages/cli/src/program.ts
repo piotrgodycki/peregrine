@@ -20,6 +20,11 @@ import {
   incidentsShowCommand,
 } from './commands/incidents.js';
 import { aiUsageCommand } from './commands/ai.js';
+import {
+  personTokenCreateCommand,
+  personTokenListCommand,
+  personTokenRevokeCommand,
+} from './commands/person-token.js';
 import { jiraListCommand } from './commands/jira.js';
 import { notificationsListCommand } from './commands/notifications.js';
 import { planCommand } from './commands/plan.js';
@@ -151,6 +156,48 @@ export function buildProgram(): Command {
     .option('--json', 'print the result as JSON')
     .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
       report(await tokenRevokeCommand(id, options));
+    });
+
+  const personToken = program
+    .command('person')
+    .description('Work with the people from people.yaml.')
+    .command('token')
+    .description('Issue, list and revoke the tokens people use with the MCP server.');
+
+  personToken
+    .command('create')
+    .description('Issue an MCP token for a person in the deployed configuration. Shown only once.')
+    .argument('<person>', 'person id from people.yaml')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (person: string, options: { databaseUrl?: string; json?: boolean }) => {
+      report(await personTokenCreateCommand(person, options));
+    });
+
+  personToken
+    .command('list')
+    .description('List person tokens by prefix. The tokens themselves are never stored.')
+    .argument('[person]', 'only tokens of this person')
+    .option('--all', 'include revoked tokens')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(
+      async (
+        person: string | undefined,
+        options: { all?: boolean; databaseUrl?: string; json?: boolean },
+      ) => {
+        report(await personTokenListCommand(person, options));
+      },
+    );
+
+  personToken
+    .command('revoke')
+    .description('Revoke a person token at once.')
+    .argument('<token>', 'token id or prefix (from `peregrine person token list`)')
+    .option(...dbOption)
+    .option('--json', 'print the result as JSON')
+    .action(async (id: string, options: { databaseUrl?: string; json?: boolean }) => {
+      report(await personTokenRevokeCommand(id, options));
     });
 
   const inventory = program
