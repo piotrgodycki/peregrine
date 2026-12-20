@@ -9,6 +9,7 @@ import { jiraClientFor } from './jira/jira-client.js';
 import { JiraWebhookModule } from './jira/jira-webhook.module.js';
 import { IngestModule } from './ingest/ingest.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { McpModule } from './mcp/mcp.module.js';
 import type { Runtime } from './runtime/prepare.js';
 import {
   AI_PROVIDER,
@@ -32,6 +33,7 @@ export class AppModule {
         IngestModule,
         InventoryModule,
         JiraWebhookModule,
+        McpModule,
         VulnerabilitiesModule,
       ],
       controllers: [HealthController],

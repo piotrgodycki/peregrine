@@ -1,0 +1,277 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { groupLogs, maskValue, type MaskOptions } from '@peregrine/ai';
+import type { LoadedConfig } from '@peregrine/config';
+import {
+  acknowledgeIncident,
+  type Executor,
+  getIncident,
+  getJiraIssue,
+  getLatestAnalysis,
+  IncidentError,
+  type IncidentStatus,
+  listFindings,
+  listIncidents,
+  listInventory,
+  listServers,
+  logsAroundIncident,
+} from '@peregrine/db';
+import { z } from 'zod';
+
+export interface McpContext {
+  db: Executor;
+  config: LoadedConfig;
+  /** The person whose token opened the session. */
+  person: { personId: string; name: string };
+  mask: MaskOptions;
+  version: string;
+}
+
+const STATUSES = ['open', 'acknowledged', 'resolved'] as const;
+
+/**
+ * Peregrine's tools for an MCP client such as Claude Code: the same incidents, logs,
+ * analyses, inventory and skills the central service works with. Results are masked
+ * like everything else that goes to a model.
+ */
+export function createPeregrineMcpServer(context: McpContext): McpServer {
+  const { db, config } = context;
+  const server = new McpServer(
+    { name: 'peregrine', version: context.version },
+    {
+      instructions:
+        'Peregrine monitors web projects. Start with list_incidents, then get_incident for the timeline, logs and AI analysis. get_project and get_skill give the project context and skills to use while fixing. Acknowledge an incident when you start working on it.',
+    },
+  );
+
+  const result = (value: unknown) => ({
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(maskValue(value, context.mask).value, null, 2),
+      },
+    ],
+  });
+  const failure = (message: string) => ({
+    content: [{ type: 'text' as const, text: message }],
+    isError: true,
+  });
+  const projectOf = (id: string) => config.projects.find((p) => p.id === id);
+  const unknownProject = (id: string) =>
+    failure(
+      `There is no project "${id}". Projects: ${config.projects.map((p) => p.id).join(', ')}.`,
+    );
+  const readOnly = { readOnlyHint: true, openWorldHint: false };
+
+  server.registerTool(
+    'list_incidents',
+    {
+      title: 'List incidents',
+      description:
+        'Incidents, most severe and most recent first. By default the open and acknowledged ones.',
+      inputSchema: {
+        project: z.string().optional().describe('only this project id'),
+        status: z
+          .enum([...STATUSES, 'all'])
+          .optional()
+          .describe('default: open and acknowledged'),
+        limit: z.number().int().min(1).max(200).optional(),
+      },
+      annotations: readOnly,
+    },
+    async ({ project, status, limit }) => {
+      if (project && !projectOf(project)) return unknownProject(project);
+      const statuses: IncidentStatus[] =
+        status === 'all' ? [...STATUSES] : status ? [status] : ['open', 'acknowledged'];
+      const rows = await listIncidents(db, {
+        ...(project ? { projectId: project } : {}),
+        statuses,
+        limit: limit ?? 50,
+      });
+      return result(
+        rows.map((i) => ({
+          id: i.id,
+          project: i.projectId,
+          server: i.serverId,
+          severity: i.severity,
+          status: i.status,
+          title: i.title,
+          occurrences: i.occurrences,
+          openedAt: i.openedAt,
+          lastSeenAt: i.lastSeenAt,
+        })),
+      );
+    },
+  );
+
+  server.registerTool(
+    'get_incident',
+    {
+      title: 'Incident details',
+      description:
+        'One incident with its details, timeline, Jira issue, the newest AI analysis and the log groups from the 30 minutes before it was last seen.',
+      inputSchema: { id: z.number().int().positive() },
+      annotations: readOnly,
+    },
+    async ({ id }) => {
+      const found = await getIncident(db, id);
+      if (!found) return failure(`There is no incident ${id}.`);
+      const [jira, ai, readings] = await Promise.all([
+        getJiraIssue(db, id),
+        getLatestAnalysis(db, id),
+        logsAroundIncident(db, found.incident),
+      ]);
+      return result({
+        incident: found.incident,
+        timeline: found.timeline.map((e) => ({
+          at: e.occurredAt,
+          type: e.type,
+          person: e.personId,
+          ...(e.details as Record<string, unknown>),
+        })),
+        jira: jira ? { issue: jira.issueKey, fixReportedAt: jira.fixReportedAt } : null,
+        aiAnalysis: ai
+          ? {
+              status: ai.analysis.status,
+              model: ai.analysis.model,
+              finishedAt: ai.analysis.finishedAt,
+              ...(ai.analysis.analysis as Record<string, unknown> | null),
+              toolsUsed: ai.toolCalls.map((c) => c.tool),
+            }
+          : null,
+        logs: groupLogs(readings),
+      });
+    },
+  );
+
+  server.registerTool(
+    'get_project',
+    {
+      title: 'Project',
+      description:
+        "A project's description, stack, servers, owners by role, the skills it has and its context.md: what to know before changing it.",
+      inputSchema: { project: z.string() },
+      annotations: readOnly,
+    },
+    ({ project }) => {
+      const loaded = projectOf(project);
+      if (!loaded) return Promise.resolve(unknownProject(project));
+      const p = loaded.project;
+      return Promise.resolve(
+        result({
+          id: loaded.id,
+          name: p.name,
+          description: p.description ?? null,
+          stack: p.stack,
+          servers: p.servers,
+          hosted: p.hosted.map(({ provider, id }) => ({ provider, id })),
+          owners: p.owners,
+          jira: p.jira?.projectKey ?? null,
+          mcpServers: Object.keys(loaded.mcp?.mcpServers ?? {}),
+          skills: loaded.skills.map((s) => ({ name: s.name, description: s.description })),
+          context: loaded.context ?? null,
+        }),
+      );
+    },
+  );
+
+  server.registerTool(
+    'get_skill',
+    {
+      title: 'Project skill',
+      description:
+        "The full instructions of one of a project's skills (from get_project), for diagnosing or fixing its problems.",
+      inputSchema: { project: z.string(), name: z.string() },
+      annotations: readOnly,
+    },
+    async ({ project, name }) => {
+      const loaded = projectOf(project);
+      if (!loaded) return unknownProject(project);
+      const skill = loaded.skills.find((s) => s.name === name);
+      if (!skill) {
+        return failure(
+          `Project ${project} has no skill "${name}". Skills: ${loaded.skills.map((s) => s.name).join(', ') || 'none'}.`,
+        );
+      }
+      const text = await readFile(join(config.root, skill.file), 'utf8');
+      return result({ name: skill.name, description: skill.description, skill: text });
+    },
+  );
+
+  server.registerTool(
+    'get_inventory',
+    {
+      title: 'Project inventory',
+      description:
+        "What runs on a project's servers: each server's agent status and its components with versions, plus open vulnerability findings.",
+      inputSchema: {
+        project: z.string(),
+        server: z.string().optional().describe('only this server id'),
+      },
+      annotations: readOnly,
+    },
+    async ({ project, server: serverId }) => {
+      if (!projectOf(project)) return unknownProject(project);
+      const [servers, components, findings] = await Promise.all([
+        listServers(db, { projectId: project }),
+        listInventory(db, { projectId: project, ...(serverId ? { serverId } : {}) }),
+        listFindings(db, { projectId: project }),
+      ]);
+      return result({
+        servers: servers
+          .filter((s) => !serverId || s.serverId === serverId)
+          .map(({ serverId: id, hostname, environment, status, lastReceivedAt, agent }) => ({
+            id,
+            hostname,
+            environment,
+            status,
+            lastReceivedAt,
+            agent,
+          })),
+        components: components.map(({ serverId: s, name, version, purl, location }) => ({
+          server: s,
+          name,
+          version,
+          purl,
+          location,
+        })),
+        findings: findings
+          .filter((f) => !serverId || f.serverId === serverId)
+          .map((f) => ({
+            server: f.serverId,
+            purl: f.purl,
+            advisory: f.advisoryId,
+            severity: f.severity,
+            summary: f.summary,
+            fixedVersions: f.fixedVersions,
+          })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'acknowledge_incident',
+    {
+      title: 'Acknowledge an incident',
+      description: `Say that ${context.person.name} is looking into an open incident. It still resolves on its own when the problem clears.`,
+      inputSchema: { id: z.number().int().positive() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ id }) => {
+      try {
+        const incident = await acknowledgeIncident(db, id, context.person.personId);
+        return result({
+          id: incident.id,
+          status: incident.status,
+          acknowledgedBy: incident.acknowledgedBy,
+        });
+      } catch (error) {
+        if (error instanceof IncidentError) return failure(error.message);
+        throw error;
+      }
+    },
+  );
+
+  return server;
+}
