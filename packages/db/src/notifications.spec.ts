@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { type LoadedConfig, loadConfig } from '@peregrine/config';
-import type { OutgoingMessage } from '@peregrine/notifications';
+import { type OutgoingMessage, PermanentDeliveryError } from '@peregrine/notifications';
 import { parseReading } from '@peregrine/schema';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -22,7 +22,10 @@ const PROJECT = 'shop-frontend';
 
 let client: PGlite;
 let db: PgliteDatabase<typeof schema>;
+/** The example without Slack: most tests look at email alone. */
 let config: LoadedConfig;
+/** The example as it is: shop-frontend also posts to Slack. */
+let withSlack: LoadedConfig;
 let sequence = 0;
 
 beforeEach(async () => {
@@ -31,7 +34,17 @@ beforeEach(async () => {
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   const loaded = await loadConfig(EXAMPLE);
   if (!loaded.config) throw new Error('example configuration is invalid');
-  config = loaded.config;
+  withSlack = loaded.config;
+  config = {
+    ...withSlack,
+    projects: withSlack.projects.map((p) => ({
+      ...p,
+      project: {
+        ...p.project,
+        notifications: { ...p.project.notifications, slack: undefined },
+      },
+    })),
+  };
   await applySync(db, config);
 });
 
@@ -178,6 +191,52 @@ describe('enqueueNotifications', () => {
     const [incident] = await listIncidents(db);
     await resolveIncident(db, incident?.id ?? 0, 'anna', undefined, minute(3));
     expect((await listNotifications(db)).map((n) => n.kind)).toEqual(['opened']);
+  });
+});
+
+describe('Slack', () => {
+  it('posts to the project’s webhook with the owners’ mentions, besides the email', async () => {
+    await failFor(0, 3, withSlack);
+
+    expect(
+      (await listNotifications(db)).map((n) => [n.channel, n.recipients, n.cc]).sort(),
+    ).toEqual([
+      ['email', ['tomasz@example.com'], []],
+      ['slack:shop-frontend', ['<@U04TOMASZ01>'], []],
+    ]);
+  });
+
+  it('names an owner without a Slack member ID instead of mentioning them', async () => {
+    const noId: LoadedConfig = {
+      ...withSlack,
+      people: {
+        ...withSlack.people,
+        people: withSlack.people.people.map((p) =>
+          p.id === 'tomasz' ? { ...p, slack: undefined } : p,
+        ),
+      },
+    };
+    await failFor(0, 3, noId);
+
+    const slack = (await listNotifications(db)).find((n) => n.channel.startsWith('slack'));
+    expect(slack?.recipients).toEqual(['Tomasz Kowalski']);
+  });
+
+  it('gives up at once when the channel says no retry can help', async () => {
+    await failFor(0, 3, withSlack);
+    const send = (channel: string) =>
+      channel === 'email'
+        ? Promise.resolve()
+        : Promise.reject(new PermanentDeliveryError('Slack answered 404 no_service'));
+
+    expect(await deliverDueNotifications(db, send, { now: () => minute(3) })).toEqual({
+      sent: 1,
+      failed: 1,
+      retrying: 0,
+    });
+    expect(
+      (await listNotifications(db)).find((n) => n.channel === 'slack:shop-frontend'),
+    ).toMatchObject({ status: 'failed', attempts: 1, lastError: 'Slack answered 404 no_service' });
   });
 });
 

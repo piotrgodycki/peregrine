@@ -1,8 +1,10 @@
 import type { LoadedConfig } from '@peregrine/config';
 import {
+  type Audience,
   audienceFor,
   type IncidentSnapshot,
   type OutgoingMessage,
+  PermanentDeliveryError,
   renderIncidentMessage,
 } from '@peregrine/notifications';
 import { durationSeconds } from '@peregrine/schema';
@@ -18,9 +20,27 @@ export type NotificationStatus = 'pending' | 'sent' | 'failed';
 /** Seconds to wait after the 1st, 2nd… failed attempt; after the last one the message fails. */
 export const RETRY_DELAYS_SECONDS = [60, 300, 1800, 7200, 21_600] as const;
 
-/** Channels configured in peregrine.yaml. Teams joins in a later step. */
-function configuredChannels(config: LoadedConfig): string[] {
-  return config.peregrine.channels.email ? ['email'] : [];
+/**
+ * Channels an incident of the project goes to: email when peregrine.yaml configures it,
+ * and the project's Slack webhook, named `slack:<project>` since each project has its own.
+ */
+export function channelsFor(config: LoadedConfig, projectId: string): string[] {
+  const project = config.projects.find((p) => p.id === projectId);
+  return [
+    ...(config.peregrine.channels.email ? ['email'] : []),
+    ...(project?.project.notifications.slack ? [`slack:${projectId}`] : []),
+  ];
+}
+
+/** Email addresses, or Slack mentions with names for owners without a member ID. */
+function addressesFor(channel: string, audience: Audience): { to: string[]; cc: string[] } {
+  if (channel !== 'email') {
+    return {
+      to: audience.to.map((r) => (r.slackUserId ? `<@${r.slackUserId}>` : r.name)),
+      cc: [],
+    };
+  }
+  return { to: audience.to.map((r) => r.email), cc: audience.cc };
 }
 
 /**
@@ -33,14 +53,15 @@ export async function enqueueNotifications(
   changes: IncidentChange[],
   now: Date,
 ): Promise<number> {
-  const channels = configuredChannels(config);
-  if (channels.length === 0 || changes.length === 0) return 0;
+  if (changes.length === 0) return 0;
   const { minSeverity, cooldown } = config.peregrine.notifications;
   const cooldownMs = durationSeconds(cooldown) * 1000;
 
   let added = 0;
   for (const change of changes) {
     const { incident } = change;
+    const channels = channelsFor(config, incident.projectId);
+    if (channels.length === 0) continue;
     const history = await db
       .select({ kind: notifications.kind, createdAt: notifications.createdAt })
       .from(notifications)
@@ -70,12 +91,13 @@ export async function enqueueNotifications(
     );
 
     for (const channel of channels) {
+      const { to, cc } = addressesFor(channel, audience);
       await db.insert(notifications).values({
         incidentId: incident.id,
         kind: change.kind,
         channel,
-        recipients: audience.to.map((r) => r.email),
-        cc: audience.cc,
+        recipients: to,
+        cc,
         subject: content.subject,
         body: content.text,
         status: 'pending',
@@ -153,7 +175,8 @@ export async function deliverDueNotifications(
           .where(eq(notifications.id, due.id));
         return 'sent' as const;
       } catch (error) {
-        const delay = RETRY_DELAYS_SECONDS[attempts - 1];
+        const delay =
+          error instanceof PermanentDeliveryError ? undefined : RETRY_DELAYS_SECONDS[attempts - 1];
         await tx
           .update(notifications)
           .set({

@@ -7,11 +7,19 @@ export interface OutgoingMessage {
 }
 
 /**
- * Carries messages to people. Email is the first channel; Teams implements the same
- * interface later, so routing and the outbox do not change.
+ * Carries messages to people: email and Slack, and Teams later, so routing and the
+ * outbox do not change.
  */
 export interface Channel {
   readonly name: string;
   send(message: OutgoingMessage): Promise<void>;
   close?(): Promise<void> | void;
+}
+
+/** A failure no retry can fix, such as a removed webhook: the message fails at once. */
+export class PermanentDeliveryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PermanentDeliveryError';
+  }
 }

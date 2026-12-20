@@ -17,7 +17,14 @@ describe('audienceFor', () => {
   it('tells the owners in the roles the rule notifies', () => {
     // checkout-queue-stopped notifies devops: tomasz in shop-frontend.
     expect(audienceFor(config, 'shop-frontend', 'checkout-queue-stopped')).toEqual({
-      to: [{ personId: 'tomasz', name: 'Tomasz Kowalski', email: 'tomasz@example.com' }],
+      to: [
+        {
+          personId: 'tomasz',
+          name: 'Tomasz Kowalski',
+          email: 'tomasz@example.com',
+          slackUserId: 'U04TOMASZ01',
+        },
+      ],
       cc: [],
     });
   });

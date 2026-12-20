@@ -1,7 +1,8 @@
 # Notifications
 
 When an incident opens, comes back, gets more severe or is resolved, Peregrine tells the
-people who own the project. Email is the first channel; Teams uses the same routing later.
+people who own the project, by email and in the project's Slack channel. Teams uses the same
+routing later.
 
 ## Who is told
 
@@ -59,6 +60,45 @@ notifications:
 
 The SMTP password comes from the environment variable that `${secret:...}` names
 (`SMTP_PASSWORD` above).
+
+## Slack
+
+A project with a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) gets
+each message in that channel too, with the same timing as email. Create the webhook in a
+Slack app (Incoming Webhooks → Add New Webhook), pick the channel, and store the URL as a
+secret: it lets anyone who has it post to the channel.
+
+```yaml
+# projects/shop-frontend/project.yaml
+notifications:
+  slack:
+    webhook: ${secret:SLACK_WEBHOOK_SHOP}
+```
+
+```yaml
+# people.yaml
+people:
+  - id: tomasz
+    slack:
+      userId: U04TOMASZ01 # Profile → ⋮ → Copy member ID
+```
+
+The message @mentions the owners the rule notifies; an owner without `slack.userId` is
+named instead, and `peregrine config validate` warns about it. The headline comes first
+and the details follow in a code block:
+
+```text
+@Tomasz Kowalski
+[CRITICAL] shop-frontend: checkout-worker is failed on web-2
+  A critical incident was opened in Shop frontend.
+  Incident:  #1 checkout-worker is failed on web-2
+  ...
+```
+
+Without the webhook's secret in the environment the API logs that the channel is off, and
+its messages fail after the retries. When Slack answers that the webhook is gone, the
+channel is archived or posting is not allowed (`no_service`, `channel_is_archived`,
+`action_prohibited` and the like), the message fails at once: retrying cannot help.
 
 ## Delivery
 

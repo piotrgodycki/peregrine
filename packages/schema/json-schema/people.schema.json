@@ -52,6 +52,19 @@
               "upn"
             ],
             "additionalProperties": false
+          },
+          "slack": {
+            "type": "object",
+            "properties": {
+              "userId": {
+                "type": "string",
+                "pattern": "^[UW][A-Z0-9]{2,}$"
+              }
+            },
+            "required": [
+              "userId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

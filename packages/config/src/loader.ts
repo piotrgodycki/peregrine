@@ -242,14 +242,25 @@ function checkProject(
         issues.push(
           source.issueAt(['owners', role, index], `person "${personId}" is not in people.yaml`),
         );
-      } else if (project.notifications.teams && !person.teams) {
-        issues.push(
-          source.issueAt(
-            ['owners', role, index],
-            `"${personId}" has no teams.upn in people.yaml, so Teams messages cannot @mention them`,
-            'warning',
-          ),
-        );
+      } else {
+        if (project.notifications.teams && !person.teams) {
+          issues.push(
+            source.issueAt(
+              ['owners', role, index],
+              `"${personId}" has no teams.upn in people.yaml, so Teams messages cannot @mention them`,
+              'warning',
+            ),
+          );
+        }
+        if (project.notifications.slack && !person.slack) {
+          issues.push(
+            source.issueAt(
+              ['owners', role, index],
+              `"${personId}" has no slack.userId in people.yaml, so Slack messages cannot @mention them`,
+              'warning',
+            ),
+          );
+        }
       }
     }
   }

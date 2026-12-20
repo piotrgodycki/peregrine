@@ -1,5 +1,5 @@
 export { type Audience, audienceFor, type Recipient } from './audience.js';
-export type { Channel, OutgoingMessage } from './channel.js';
+export { type Channel, type OutgoingMessage, PermanentDeliveryError } from './channel.js';
 export { createEmailChannel, type EmailChannelOptions } from './email.js';
 export {
   type IncidentSnapshot,
@@ -7,3 +7,9 @@ export {
   type NotificationKind,
   renderIncidentMessage,
 } from './message.js';
+export {
+  createSlackChannel,
+  escapeSlack,
+  type SlackChannelOptions,
+  slackPayload,
+} from './slack.js';

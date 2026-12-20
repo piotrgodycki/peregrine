@@ -9,8 +9,8 @@ each incident to the person who owns the project.
 > today there is the service skeleton, the configuration format with its validator,
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
-> findings from OSV, incidents opened by rules, email notifications to the owners, and
-> Jira issues that follow each incident.
+> findings from OSV, incidents opened by rules, email and Slack notifications to the
+> owners, and Jira issues that follow each incident.
 
 ## How it works
 
@@ -31,7 +31,7 @@ each incident to the person who owns the project.
 | `packages/config`          | Loading and validating a configuration repository                             |
 | `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
 | `packages/jira`            | Jira Cloud client, Atlassian Document Format, webhook verification            |
-| `packages/notifications`   | Who is told about an incident, the message, and the email channel             |
+| `packages/notifications`   | Who is told about an incident, the message, and the email and Slack channels  |
 | `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents         |
 | `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                   |
 | `packages/cli`             | `peregrine` CLI: configuration, tokens, inventory, vulnerabilities, incidents |
@@ -111,8 +111,8 @@ node packages/cli/dist/main.js incidents ack 3 --by anna
 
 See [docs/incidents.md](docs/incidents.md) for rule types, metrics and the incident lifecycle.
 
-The owners in the roles a rule names get an email when its incident opens, comes back,
-gets worse or is resolved:
+The owners in the roles a rule names get an email, and a Slack mention in the project's
+channel, when its incident opens, comes back, gets worse or is resolved:
 
 ```sh
 node packages/cli/dist/main.js notifications

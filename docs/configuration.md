@@ -16,7 +16,7 @@ peregrine-config/
   rules.yaml                # default rules for every project (optional)
   projects/
     <project-id>/           # the directory name is the project id
-      project.yaml          # servers, owners by role, Teams channel, Jira mapping
+      project.yaml          # servers, owners by role, Slack and Teams channels, Jira mapping
       rules.yaml            # project-only rules and overrides of the defaults (optional)
       mcp.json              # MCP servers for incident analysis (optional)
       context.md            # what the AI should know about the project (optional)
@@ -34,6 +34,8 @@ Configuration never contains credentials. Fields that need one take a reference:
 notifications:
   teams:
     webhook: ${secret:TEAMS_WEBHOOK_SHOP}
+  slack:
+    webhook: ${secret:SLACK_WEBHOOK_SHOP}
 ```
 
 Peregrine resolves `${secret:NAME}` from its environment at runtime, so the values live in
