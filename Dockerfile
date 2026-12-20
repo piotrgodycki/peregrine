@@ -14,6 +14,7 @@ COPY packages/vulnerabilities/package.json packages/vulnerabilities/
 COPY packages/notifications/package.json packages/notifications/
 COPY packages/rules/package.json packages/rules/
 COPY packages/jira/package.json packages/jira/
+COPY packages/ai/package.json packages/ai/
 COPY packages/simulator/package.json packages/simulator/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
