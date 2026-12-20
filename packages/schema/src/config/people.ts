@@ -9,6 +9,12 @@ export const person = z.strictObject({
   jira: z.strictObject({ accountId: z.string().min(1) }).optional(),
   /** Microsoft Entra user principal name, used for @mentions in Teams. */
   teams: z.strictObject({ upn: z.email() }).optional(),
+  /** Slack member ID (Profile → ⋮ → Copy member ID), used for @mentions in Slack. */
+  slack: z
+    .strictObject({
+      userId: z.string().regex(/^[UW][A-Z0-9]{2,}$/, 'use the Slack member ID, e.g. U012AB3CD'),
+    })
+    .optional(),
 });
 
 /** `people.yaml`: everyone who can own a project or receive notifications. */

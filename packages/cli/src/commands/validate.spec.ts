@@ -23,7 +23,7 @@ describe('peregrine config validate', () => {
 
     expect(ok).toBe(true);
     expect(output).toBe(
-      '✓ Configuration is valid: 3 projects, 3 people, 2 skills, 6 secrets referenced',
+      '✓ Configuration is valid: 3 projects, 3 people, 2 skills, 7 secrets referenced',
     );
   });
 

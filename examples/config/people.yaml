@@ -8,12 +8,16 @@ people:
       accountId: 5b10a2844c20165700ede21g
     teams:
       upn: anna@example.com
+    slack:
+      userId: U04ANNA0001
 
   - id: tomasz
     name: Tomasz Kowalski
     email: tomasz@example.com
     teams:
       upn: tomasz@example.com
+    slack:
+      userId: U04TOMASZ01
 
   - id: ola
     name: Aleksandra Wiśniewska

@@ -20,6 +20,8 @@ owners:
 notifications:
   teams:
     webhook: ${secret:TEAMS_WEBHOOK_SHOP}
+  slack:
+    webhook: ${secret:SLACK_WEBHOOK_SHOP}
 
 jira:
   projectKey: SHOP

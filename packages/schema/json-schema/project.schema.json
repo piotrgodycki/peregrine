@@ -137,6 +137,19 @@
             "webhook"
           ],
           "additionalProperties": false
+        },
+        "slack": {
+          "type": "object",
+          "properties": {
+            "webhook": {
+              "type": "string",
+              "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+            }
+          },
+          "required": [
+            "webhook"
+          ],
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

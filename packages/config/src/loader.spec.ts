@@ -60,6 +60,7 @@ describe('loadConfig', () => {
         'JIRA_API_TOKEN',
         'JIRA_WEBHOOK_SECRET',
         'TEAMS_WEBHOOK_SHOP',
+        'SLACK_WEBHOOK_SHOP',
         'TEAMS_WEBHOOK_CORPORATE',
         'GITHUB_MCP_TOKEN',
       ]),
@@ -159,7 +160,7 @@ describe('loadConfig', () => {
 
     const { issues } = await loadConfig(root);
 
-    expect(errors(issues)[0]).toMatchObject({ file: 'people.yaml', line: 13 });
+    expect(errors(issues)[0]).toMatchObject({ file: 'people.yaml', line: 15 });
   });
 
   it('rejects an unsupported format version', async () => {
@@ -196,6 +197,34 @@ describe('loadConfig', () => {
     expect(config).toBeDefined();
     expect(issues).toMatchObject([{ level: 'warning', path: 'owners.backend[0]' }]);
   });
+
+  it('warns when a Slack owner has no member ID for @mentions', async () => {
+    await edit('people.yaml', (t) => t.replace('    slack:\n      userId: U04TOMASZ01\n', ''));
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeDefined();
+    expect(issues).toMatchObject([
+      {
+        level: 'warning',
+        file: 'projects/shop-frontend/project.yaml',
+        path: 'owners.devops[0]',
+        message:
+          '"tomasz" has no slack.userId in people.yaml, so Slack messages cannot @mention them',
+      },
+    ]);
+  });
+
+  it('rejects a Slack member ID in the wrong form', async () => {
+    await edit('people.yaml', (t) => t.replace('U04ANNA0001', 'anna'));
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeUndefined();
+    expect(issues).toMatchObject([
+      { level: 'error', message: expect.stringContaining('use the Slack member ID') as unknown },
+    ]);
+  });
 });
 
 describe('checkSecrets', () => {
@@ -211,6 +240,7 @@ describe('checkSecrets', () => {
     expect(issues.map((i) => i.message)).toEqual([
       'secret TEAMS_WEBHOOK_CORPORATE is not set',
       'secret TEAMS_WEBHOOK_SHOP is not set',
+      'secret SLACK_WEBHOOK_SHOP is not set',
     ]);
   });
 });
