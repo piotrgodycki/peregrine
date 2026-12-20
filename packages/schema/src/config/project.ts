@@ -32,6 +32,24 @@ const jiraMapping = z.strictObject({
   minSeverity: severity.default('medium'),
 });
 
+/**
+ * Tools of one MCP server from `mcp.json`. Without an entry the analysis may use only
+ * the tools the server marks read-only.
+ */
+const toolPolicy = z.strictObject({
+  /** Tools to allow even though they are not marked read-only; `*` for every tool. */
+  allow: z.array(z.string().min(1)).default([]),
+  /** Tools never to use, even read-only ones. */
+  deny: z.array(z.string().min(1)).default([]),
+});
+
+const projectAi = z.strictObject({
+  /** Turn the AI analysis off for this project. */
+  enabled: z.boolean().default(true),
+  /** By server name from `mcp.json`. */
+  tools: z.record(z.string(), toolPolicy).default({}),
+});
+
 /** `projects/<id>/project.yaml`: one monitored project. Its id is the directory name. */
 export const projectFile = z
   .strictObject({
@@ -52,6 +70,7 @@ export const projectFile = z
       })
       .default({}),
     jira: jiraMapping.optional(),
+    ai: projectAi.default({ enabled: true, tools: {} }),
   })
   .refine((p) => p.servers.length > 0 || p.hosted.length > 0, {
     error: 'a project needs at least one server or hosted platform to monitor',

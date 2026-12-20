@@ -143,6 +143,7 @@ export async function loadConfig(root: string): Promise<LoadResult> {
         hostnames.set(server.hostname, id);
       }
     }
+    checkProjectAi(project.data, project.source, mcp?.data, issues);
     if (rules) checkProjectRules(rules.data, rules.source, globalRules?.data, issues);
     if (rules && peregrine)
       checkNotifyRoles(rules.data, rules.source, peregrine.data.roles, issues);
@@ -175,6 +176,36 @@ export async function loadConfig(root: string): Promise<LoadResult> {
       secrets,
     },
   };
+}
+
+/**
+ * Tool policies must name servers from `mcp.json`, and the analysis reaches only MCP
+ * servers over HTTP, so other servers are pointed out instead of silently left out.
+ */
+function checkProjectAi(
+  project: ProjectFile,
+  source: SourceFile,
+  mcp: McpFile | undefined,
+  issues: ConfigIssue[],
+): void {
+  if (!project.ai.enabled) return;
+  const servers = mcp?.mcpServers ?? {};
+  for (const name of Object.keys(project.ai.tools)) {
+    if (!(name in servers)) {
+      issues.push(source.issueAt(['ai', 'tools', name], `mcp.json has no server "${name}"`));
+    }
+  }
+  for (const [name, server] of Object.entries(servers)) {
+    if (server.type !== 'http') {
+      issues.push(
+        source.issueAt(
+          ['ai'],
+          `MCP server "${name}" is not reached over HTTP, so the AI analysis does not use it`,
+          'warning',
+        ),
+      );
+    }
+  }
 }
 
 /**

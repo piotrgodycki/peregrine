@@ -156,6 +156,102 @@
         }
       },
       "additionalProperties": false
+    },
+    "ai": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "default": "claude",
+          "type": "string",
+          "const": "claude"
+        },
+        "model": {
+          "default": "claude-opus-5-5",
+          "type": "string",
+          "minLength": 1
+        },
+        "apiKey": {
+          "type": "string",
+          "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+        },
+        "effort": {
+          "default": "medium",
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "minSeverity": {
+          "default": "high",
+          "type": "string",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "budget": {
+          "default": {
+            "perIncidentUsd": 1,
+            "monthlyUsd": 50
+          },
+          "type": "object",
+          "properties": {
+            "perIncidentUsd": {
+              "default": 1,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "monthlyUsd": {
+              "default": 50,
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "maxToolCalls": {
+          "default": 10,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "pricing": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "output": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "cacheWrite": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "cacheRead": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "apiKey"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

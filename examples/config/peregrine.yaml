@@ -27,3 +27,14 @@ integrations:
 notifications:
   emailFallbackFrom: critical
   cooldown: 1h
+
+# AI analysis of incidents. Remove this section to run Peregrine without it.
+ai:
+  model: claude-opus-5-5
+  apiKey: ${secret:ANTHROPIC_API_KEY}
+  effort: medium
+  minSeverity: high
+  budget:
+    perIncidentUsd: 1
+    monthlyUsd: 50
+  maxToolCalls: 10

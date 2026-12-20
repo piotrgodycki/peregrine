@@ -63,6 +63,7 @@ describe('loadConfig', () => {
         'SLACK_WEBHOOK_SHOP',
         'TEAMS_WEBHOOK_CORPORATE',
         'GITHUB_MCP_TOKEN',
+        'ANTHROPIC_API_KEY',
       ]),
     );
   });
@@ -227,6 +228,48 @@ describe('loadConfig', () => {
   });
 });
 
+describe('AI settings of a project', () => {
+  it('rejects tool rules for a server that mcp.json does not have', async () => {
+    await edit('projects/shop-frontend/project.yaml', (t) => t.replace('    sentry:', '    jira:'));
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeUndefined();
+    expect(issues).toMatchObject([
+      { level: 'error', path: 'ai.tools.jira', message: 'mcp.json has no server "jira"' },
+    ]);
+  });
+
+  it('warns about an MCP server the analysis cannot reach', async () => {
+    await edit('projects/shop-frontend/mcp.json', (t) =>
+      t.replace(
+        '"mcpServers": {',
+        '"mcpServers": {\n    "files": { "command": "npx", "args": ["files-mcp"] },',
+      ),
+    );
+
+    const { config, issues } = await loadConfig(root);
+
+    expect(config).toBeDefined();
+    expect(issues).toMatchObject([
+      {
+        level: 'warning',
+        message: 'MCP server "files" is not reached over HTTP, so the AI analysis does not use it',
+      },
+    ]);
+  });
+
+  it('checks nothing when the analysis is off for the project', async () => {
+    await edit('projects/shop-frontend/project.yaml', (t) =>
+      t.replace('ai:\n', 'ai:\n  enabled: false\n').replace('    sentry:', '    jira:'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(issues).toEqual([]);
+  });
+});
+
 describe('checkSecrets', () => {
   it('reports each missing secret once', async () => {
     const { config } = await loadConfig(root);
@@ -234,7 +277,13 @@ describe('checkSecrets', () => {
 
     const issues = checkSecrets(
       config,
-      new Set(['SMTP_PASSWORD', 'JIRA_API_TOKEN', 'JIRA_WEBHOOK_SECRET', 'GITHUB_MCP_TOKEN']),
+      new Set([
+        'SMTP_PASSWORD',
+        'JIRA_API_TOKEN',
+        'JIRA_WEBHOOK_SECRET',
+        'GITHUB_MCP_TOKEN',
+        'ANTHROPIC_API_KEY',
+      ]),
     );
 
     expect(issues.map((i) => i.message)).toEqual([

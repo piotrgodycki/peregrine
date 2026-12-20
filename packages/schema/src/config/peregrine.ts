@@ -20,6 +20,41 @@ const jiraIntegration = z.strictObject({
   webhookSecret: secretRef.optional(),
 });
 
+const usd = z.number().positive();
+
+/** Prices in USD per million tokens, for a model the central service has no prices for. */
+const modelPricing = z.strictObject({
+  input: usd,
+  output: usd,
+  cacheWrite: usd.optional(),
+  cacheRead: usd.optional(),
+});
+
+/**
+ * AI analysis of incidents. Without this section Peregrine works the same, only
+ * without analyses.
+ */
+const aiSettings = z.strictObject({
+  provider: z.literal('claude').default('claude'),
+  model: z.string().min(1).default('claude-opus-5-5'),
+  apiKey: secretRef,
+  /** How much the model thinks; higher costs more and takes longer. */
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** Incidents below this severity are not analysed. */
+  minSeverity: severity.default('high'),
+  budget: z
+    .strictObject({
+      /** An analysis stops once it has cost this much. */
+      perIncidentUsd: usd.default(1),
+      /** No analysis starts once the month's analyses have cost this much. */
+      monthlyUsd: usd.default(50),
+    })
+    .default({ perIncidentUsd: 1, monthlyUsd: 50 }),
+  /** Tool calls per analysis. */
+  maxToolCalls: z.number().int().min(0).max(50).default(10),
+  pricing: modelPricing.optional(),
+});
+
 /** `peregrine.yaml`: settings shared by every project. */
 export const peregrineFile = z.strictObject({
   version: formatVersion,
@@ -58,6 +93,7 @@ export const peregrineFile = z.strictObject({
       reopenWithin: duration.default('24h'),
     })
     .default({ reopenWithin: '24h' }),
+  ai: aiSettings.optional(),
 });
 
 export type PeregrineFile = z.infer<typeof peregrineFile>;
