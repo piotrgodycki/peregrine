@@ -119,3 +119,12 @@ export {
   type ReadingLogGroup,
   type ToolCallInput,
 } from './ai.js';
+export {
+  createPersonToken,
+  type IssuedPersonToken,
+  listPersonTokens,
+  PersonTokenError,
+  type PersonTokenInfo,
+  revokePersonToken,
+  verifyPersonToken,
+} from './person-tokens.js';
