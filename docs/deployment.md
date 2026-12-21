@@ -54,8 +54,8 @@ validation of a commit on `main` succeeds:
 
 The workflow ships only commits that passed validation. If the API still refuses the
 configuration on start (for example a `${secret:NAME}` with no value in `.env`), it logs
-why and restarts until it is fixed: the workflow's last step waits for `/health/ready` and
-fails in that case. Add the missing value or revert the commit, and check
+why and restarts until it is fixed: the workflow waits up to two minutes for the API
+container to become healthy and fails otherwise. Add the missing value or revert the commit, and check
 `docker compose logs api`.
 
 It needs these settings in the configuration repository (Settings → Secrets and
