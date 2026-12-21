@@ -18,7 +18,8 @@ COPY packages/jira/package.json packages/jira/
 COPY packages/ai/package.json packages/ai/
 COPY packages/simulator/package.json packages/simulator/
 RUN pnpm install --frozen-lockfile
-COPY tsconfig.base.json ./
+# next build type-checks the whole panel project, vitest.config.ts included.
+COPY tsconfig.base.json vitest.shared.ts ./
 COPY apps/api apps/api
 COPY apps/panel apps/panel
 COPY packages packages
