@@ -7,8 +7,8 @@ export interface OutgoingMessage {
 }
 
 /**
- * Carries messages to people: email and Slack, and Teams later, so routing and the
- * outbox do not change.
+ * Carries messages to people: email, Slack and Teams share it, so routing and the outbox
+ * are the same for each.
  */
 export interface Channel {
   readonly name: string;

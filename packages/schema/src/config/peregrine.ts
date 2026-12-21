@@ -94,11 +94,16 @@ export const peregrineFile = z.strictObject({
     })
     .default({ reopenWithin: '24h' }),
   ai: aiSettings.optional(),
-  /** A monthly report by email on the 1st of each month. */
+  /** A monthly report on the 1st of each month, by email, in Teams or both. */
   reports: z
     .strictObject({
-      /** People from people.yaml who get the report. */
-      recipients: z.array(slug).min(1),
+      /** People from people.yaml who get the report by email. */
+      recipients: z.array(slug).min(1).optional(),
+      /** A Teams Workflows webhook for the channel that gets the report. */
+      teams: z.strictObject({ webhook: secretRef }).optional(),
+    })
+    .refine((r) => r.recipients !== undefined || r.teams !== undefined, {
+      error: 'name recipients, a teams webhook or both',
     })
     .optional(),
 });

@@ -22,10 +22,14 @@ const PROJECT = 'shop-frontend';
 
 let client: PGlite;
 let db: PgliteDatabase<typeof schema>;
-/** The example without Slack: most tests look at email alone. */
+/** The example without chat channels: most tests look at email alone. */
 let config: LoadedConfig;
-/** The example as it is: shop-frontend also posts to Slack. */
+/** shop-frontend also posts to Slack. */
 let withSlack: LoadedConfig;
+/** shop-frontend also posts to Teams. */
+let withTeams: LoadedConfig;
+/** The example as it is: shop-frontend posts to Slack and Teams. */
+let example: LoadedConfig;
 let sequence = 0;
 
 beforeEach(async () => {
@@ -34,17 +38,23 @@ beforeEach(async () => {
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   const loaded = await loadConfig(EXAMPLE);
   if (!loaded.config) throw new Error('example configuration is invalid');
-  withSlack = loaded.config;
-  config = {
-    ...withSlack,
-    projects: withSlack.projects.map((p) => ({
+  example = loaded.config;
+  const without = (channels: ('slack' | 'teams')[]): LoadedConfig => ({
+    ...example,
+    projects: example.projects.map((p) => ({
       ...p,
       project: {
         ...p.project,
-        notifications: { ...p.project.notifications, slack: undefined },
+        notifications: {
+          ...p.project.notifications,
+          ...Object.fromEntries(channels.map((c) => [c, undefined])),
+        },
       },
     })),
-  };
+  });
+  config = without(['slack', 'teams']);
+  withSlack = without(['teams']);
+  withTeams = without(['slack']);
   await applySync(db, config);
 });
 
@@ -237,6 +247,59 @@ describe('Slack', () => {
     expect(
       (await listNotifications(db)).find((n) => n.channel === 'slack:shop-frontend'),
     ).toMatchObject({ status: 'failed', attempts: 1, lastError: 'Slack answered 404 no_service' });
+  });
+});
+
+describe('Teams', () => {
+  it('posts to the project’s webhook with the owners’ names and UPNs, besides the email', async () => {
+    await failFor(0, 3, withTeams);
+
+    expect(
+      (await listNotifications(db)).map((n) => [n.channel, n.recipients, n.cc]).sort(),
+    ).toEqual([
+      ['email', ['tomasz@example.com'], []],
+      ['teams:shop-frontend', ['Tomasz Kowalski <tomasz@example.com>'], []],
+    ]);
+  });
+});
+
+describe('email as a fallback', () => {
+  /** shop-frontend with every rule at the given severity. */
+  function atSeverity(base: LoadedConfig, severity: 'high' | 'critical'): LoadedConfig {
+    const rules = base.projects.find((p) => p.id === PROJECT)?.rules;
+    if (!rules) throw new Error('shop-frontend has rules');
+    return {
+      ...base,
+      projects: base.projects.map((p) =>
+        p.id === PROJECT
+          ? { ...p, rules: { ...rules, rules: rules.rules.map((r) => ({ ...r, severity })) } }
+          : p,
+      ),
+    };
+  }
+
+  it('emails a project with chat channels only from notifications.emailFallbackFrom up', async () => {
+    // emailFallbackFrom: critical in examples/config.
+    await failFor(0, 3, atSeverity(example, 'high'));
+    expect((await listNotifications(db)).map((n) => n.channel).sort()).toEqual([
+      'slack:shop-frontend',
+      'teams:shop-frontend',
+    ]);
+  });
+
+  it('emails every incident of a project without chat channels', async () => {
+    await failFor(0, 3, atSeverity(config, 'high'));
+    expect((await listNotifications(db)).map((n) => n.channel)).toEqual(['email']);
+  });
+
+  it('announces the resolution only where the problem was announced', async () => {
+    const high = atSeverity(withTeams, 'high');
+    await failFor(0, 3, high);
+    await report(minute(3), 'running', high);
+    expect((await listNotifications(db)).map((n) => [n.kind, n.channel])).toEqual([
+      ['resolved', 'teams:shop-frontend'],
+      ['opened', 'teams:shop-frontend'],
+    ]);
   });
 });
 

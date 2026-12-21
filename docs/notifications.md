@@ -1,8 +1,7 @@
 # Notifications
 
 When an incident opens, comes back, gets more severe or is resolved, Peregrine tells the
-people who own the project, by email and in the project's Slack channel. Teams uses the same
-routing later.
+people who own the project, in the project's Teams and Slack channels and by email.
 
 ## Who is told
 
@@ -65,10 +64,66 @@ With a `user`, the connection must be encrypted: `secure: true` (usually port 46
 STARTTLS, which the server has to offer. Otherwise nothing is sent and the message is
 retried. Only a mail server on `localhost` may take a login without TLS.
 
+## Email as a fallback
+
+A project with a Teams or Slack channel gets email only for incidents at or above
+`notifications.emailFallbackFrom` (default `critical`), so the inbox holds what must not be
+missed and the chat holds the rest. A project without a chat channel gets every message by
+email. A resolution goes to the channels that announced the problem.
+
+```yaml
+# peregrine.yaml
+notifications:
+  emailFallbackFrom: critical
+```
+
+| Project                | Severity | Teams / Slack | Email |
+| ---------------------- | -------- | ------------- | ----- |
+| with a chat channel    | high     | yes           | no    |
+| with a chat channel    | critical | yes           | yes   |
+| without a chat channel | high     | —             | yes   |
+
+## Teams
+
+A project with a Teams Workflows webhook gets each message in that channel as an
+Adaptive Card that @mentions the owners the rule notifies. In Teams, open the channel's
+**⋯ → Workflows**, pick **Post to a channel when a webhook request is received**, choose
+the team and channel, and copy the URL it shows. Store it as a secret: it lets anyone who
+has it post to the channel.
+
+```yaml
+# projects/shop-frontend/project.yaml
+notifications:
+  teams:
+    webhook: ${secret:TEAMS_WEBHOOK_SHOP}
+```
+
+```yaml
+# people.yaml
+people:
+  - id: tomasz
+    teams:
+      upn: tomasz@example.com # Microsoft Entra user principal name, usually the work email
+```
+
+An owner without `teams.upn` is named instead of mentioned, and
+`peregrine config validate` warns about it. The card shows the mentions, the headline in
+the severity's color (red for critical and high, yellow for medium and low, green when
+resolved) and the details as plain text.
+
+Whether a Workflows post can @mention people depends on the tenant: try it on a test
+channel first. If the mention shows as plain text, the card still arrives and names the
+owner.
+
+Without the webhook's secret in the environment the API logs that the channel is off, and
+its messages fail after the retries. When Teams answers that the request is malformed or
+the webhook is gone or not allowed (400, 401, 403, 404, 410, 413), the message fails at
+once; throttling (429) and server errors are retried.
+
 ## Slack
 
 A project with a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) gets
-each message in that channel too, with the same timing as email. Create the webhook in a
+each message in that channel too, with the same timing as Teams. Create the webhook in a
 Slack app (Incoming Webhooks → Add New Webhook), pick the channel, and store the URL as a
 secret: it lets anyone who has it post to the channel.
 

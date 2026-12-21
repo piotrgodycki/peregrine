@@ -210,41 +210,51 @@ function outdatedComponents(
 const QUEUE_WITHIN_DAYS = 3;
 
 /**
- * Puts last month's report in the notification outbox for `reports.recipients`, once:
- * several workers may try, the database keeps one. Returns the month queued, or
- * undefined when there was nothing to do.
+ * Puts last month's report in the notification outbox, once per channel: by email to
+ * `reports.recipients` and to the `reports.teams` channel. Several workers may try; the
+ * database keeps one per channel. Returns the month queued, or undefined when there was
+ * nothing to do.
  */
 export async function queueMonthlyReport(
   db: Executor,
   config: LoadedConfig,
   now: Date = new Date(),
 ): Promise<string | undefined> {
-  const recipients = config.peregrine.reports?.recipients;
-  if (!recipients || !config.peregrine.channels.email) return undefined;
-  if (now.getUTCDate() > QUEUE_WITHIN_DAYS) return undefined;
+  const reports = config.peregrine.reports;
+  const targets: { channel: string; recipients: string[] }[] = [];
+  if (reports?.recipients && config.peregrine.channels.email) {
+    const ids = reports.recipients;
+    const emails = config.people.people.filter((p) => ids.includes(p.id)).map((p) => p.email);
+    targets.push({ channel: 'email', recipients: emails });
+  }
+  if (reports?.teams) targets.push({ channel: 'teams:reports', recipients: [] });
+  if (targets.length === 0 || now.getUTCDate() > QUEUE_WITHIN_DAYS) return undefined;
+
   const month = previousMonth(now);
-  const [existing] = await db
-    .select({ id: notifications.id })
+  const queued = await db
+    .select({ channel: notifications.channel })
     .from(notifications)
     .where(and(eq(notifications.kind, 'report'), eq(notifications.reportMonth, month)));
-  if (existing) return undefined;
+  const missing = targets.filter((t) => !queued.some((q) => q.channel === t.channel));
+  if (missing.length === 0) return undefined;
 
-  const emails = config.people.people.filter((p) => recipients.includes(p.id)).map((p) => p.email);
   const { subject, text } = renderMonthlyReport(await buildMonthlyReport(db, config, month));
   const inserted = await db
     .insert(notifications)
-    .values({
-      kind: 'report',
-      reportMonth: month,
-      channel: 'email',
-      recipients: emails,
-      cc: [],
-      subject,
-      body: text,
-      status: 'pending',
-      nextAttemptAt: now,
-      createdAt: now,
-    })
+    .values(
+      missing.map((target) => ({
+        kind: 'report',
+        reportMonth: month,
+        channel: target.channel,
+        recipients: target.recipients,
+        cc: [],
+        subject,
+        body: text,
+        status: 'pending',
+        nextAttemptAt: now,
+        createdAt: now,
+      })),
+    )
     .onConflictDoNothing()
     .returning({ id: notifications.id });
   return inserted.length > 0 ? month : undefined;
