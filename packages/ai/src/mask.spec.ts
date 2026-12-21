@@ -46,6 +46,52 @@ describe('maskText', () => {
     );
   });
 
+  it('masks credentials whatever way the log writes them', () => {
+    expect(mask('aws_secret_access_key=wJalrXUtnFEMI7MDENG')).toBe(
+      'aws_secret_access_key=[masked]',
+    );
+    expect(mask('dbPassword=hunter22, retry 3')).toBe('dbPassword=[masked], retry 3');
+    expect(mask('password="my long pass" user=bob')).toBe('password="[masked]" user=bob');
+    expect(mask('password=[hunter22')).toBe('password=[masked]');
+    expect(mask('password="" user="bob"')).toBe('password="" user="bob"');
+    expect(mask(JSON.stringify({ password: 'a"b c', user: 'bob' }))).toBe(
+      '{"password":"[masked]","user":"bob"}',
+    );
+    expect(mask(JSON.stringify({ body: '{"password":"hunter22","user":"bob"}' }))).toBe(
+      String.raw`{"body":"{\"password\":\"[masked]\",\"user\":\"bob\"}"}`,
+    );
+    expect(mask('Cookie: sid=abc123; theme=dark')).toBe('Cookie: [masked]');
+    expect(mask('redis://:hunter22@cache:6379 and postgres://app:p@ss@db/shop')).toBe(
+      'redis://[credentials]@cache:6379 and postgres://[credentials]@db/shop',
+    );
+  });
+
+  it('masks tokens of Peregrine and of the services it talks to', () => {
+    const filler = 'a1B2c3D4e5'.repeat(5);
+    // Assembled here, so secret scanners do not take them for real tokens.
+    for (const token of [
+      `pgp_${filler.slice(0, 43)}`,
+      `pgr_${filler.slice(0, 42)}-`,
+      `npm_${filler.slice(0, 36)}`,
+      ['sk', 'live', filler.slice(0, 24)].join('_'),
+    ]) {
+      expect(mask(`used ${token} here`)).toMatch(/^used \[token\]-? here$/);
+    }
+    expect(mask(`POST https://hooks.slack.com/services/T000/B000/${filler} 404`)).toBe(
+      'POST https://hooks.slack.com/services/[token] 404',
+    );
+  });
+
+  it('stays fast on long text made to slow it down', () => {
+    const units = ['a.', 'a-', 'a@', 'a:', 'password ', 'password="', 'password=\\"', 'cookie: a='];
+    const started = performance.now();
+    for (const unit of units) mask(unit.repeat(200_000 / unit.length));
+    mask(`password${' '.repeat(200_000)}`);
+
+    // Took minutes when the time grew with the square of the length.
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it('masks personal data', () => {
     expect(mask('order by jan.kowalski@example.com from 83.12.45.7')).toBe(
       'order by [email] from [ip]',
@@ -77,5 +123,32 @@ describe('maskValue', () => {
       count: 3,
     });
     expect(counts).toEqual({ email: 1, ip: 1, credential: 1 });
+  });
+
+  it('masks the value of a key that names a credential', () => {
+    const { value, counts } = maskValue({
+      password: 'hunter22',
+      token: 12345,
+      headers: {
+        'X-Api-Key': 'abcd1234',
+        Cookie: ['sid=abc123'],
+        Authorization: 'Bearer abc123456',
+      },
+      accessToken: 'abc',
+      secret: '',
+      inputTokens: 512,
+      author: 'bob',
+    });
+
+    expect(value).toEqual({
+      password: '[masked]',
+      token: '[masked]',
+      headers: { 'X-Api-Key': '[masked]', Cookie: ['[masked]'], Authorization: 'Bearer [token]' },
+      accessToken: '[masked]',
+      secret: '',
+      inputTokens: 512,
+      author: 'bob',
+    });
+    expect(counts).toEqual({ credential: 5, token: 1 });
   });
 });

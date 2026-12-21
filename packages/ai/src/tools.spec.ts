@@ -46,6 +46,13 @@ describe('guarded tools', () => {
     });
   });
 
+  it('records inputs with credentials that are not strings', async () => {
+    const { wrapped, records } = guarded(() => Promise.resolve('ok'));
+
+    await expect(wrapped.run({ token: 12345, page: 2 })).resolves.toBe('ok');
+    expect(records[0]).toMatchObject({ ok: true, input: { token: '[masked]', page: 2 } });
+  });
+
   it('cuts a long result', async () => {
     const { wrapped } = guarded(() => Promise.resolve('x'.repeat(50)), { maxResultChars: 10 });
 

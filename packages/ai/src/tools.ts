@@ -1,4 +1,4 @@
-import { maskText, type MaskOptions } from './mask.js';
+import { maskText, maskValue, type MaskOptions } from './mask.js';
 import type { AiTool } from './provider.js';
 
 /** One tool call, as the audit log keeps it. Input and output are masked. */
@@ -38,10 +38,7 @@ export function guardTools(tools: AiTool[], options: GuardOptions): AiTool[] {
       const record = async (ok: boolean, output: string) => {
         await options.onCall({
           tool: tool.name,
-          input: JSON.parse(maskText(JSON.stringify(input), options.mask).text) as Record<
-            string,
-            unknown
-          >,
+          input: maskValue(input, options.mask).value,
           ok,
           output,
           durationMs: now().getTime() - startedAt.getTime(),

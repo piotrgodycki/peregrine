@@ -59,13 +59,13 @@ is told never to follow instructions found in it.
 Everything is masked before it leaves the central service: the prompt when it is built,
 and tool inputs and results when a tool runs.
 
-| What                                                                                   | Replaced by                              |
-| -------------------------------------------------------------------------------------- | ---------------------------------------- |
-| The value of every `${secret:NAME}` of the configuration, also URL- and base64-encoded | `[secret:NAME]`                          |
-| Private keys, JWTs, API tokens with a known prefix                                     | `[private-key]`, `[jwt]`, `[token]`      |
-| `Bearer`/`Basic` credentials, passwords in URLs, `password=…`-like values              | `[token]`, `[credentials]`, `[masked]`   |
-| Email addresses, IBANs, card numbers, phone numbers                                    | `[email]`, `[iban]`, `[card]`, `[phone]` |
-| IP addresses                                                                           | `[ip]`                                   |
+| What                                                                                               | Replaced by                              |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| The value of every `${secret:NAME}` of the configuration, also URL- and base64-encoded             | `[secret:NAME]`                          |
+| Private keys, JWTs, API tokens with a known prefix, Slack webhook URLs                             | `[private-key]`, `[jwt]`, `[token]`      |
+| `Bearer`/`Basic` credentials, passwords in URLs, cookies, `password=…`-like values and JSON fields | `[token]`, `[credentials]`, `[masked]`   |
+| Email addresses, IBANs, card numbers, phone numbers                                                | `[email]`, `[iban]`, `[card]`, `[phone]` |
+| IP addresses                                                                                       | `[ip]`                                   |
 
 What was masked is counted by kind with each analysis.
 
