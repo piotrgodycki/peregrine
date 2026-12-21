@@ -4,3 +4,7 @@ packages:
 
 onlyBuiltDependencies:
   - '@swc/core'
+
+overrides:
+  # drizzle-kit still pulls in an esbuild with GHSA-67mh-4wv8-2f99 through a deprecated loader.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
