@@ -62,7 +62,7 @@ and tool inputs and results when a tool runs.
 | What                                                                                               | Replaced by                              |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | The value of every `${secret:NAME}` of the configuration, also URL- and base64-encoded             | `[secret:NAME]`                          |
-| Private keys, JWTs, API tokens with a known prefix, Slack webhook URLs                             | `[private-key]`, `[jwt]`, `[token]`      |
+| Private keys, JWTs, API tokens with a known prefix, Slack and Teams webhook URLs                   | `[private-key]`, `[jwt]`, `[token]`      |
 | `Bearer`/`Basic` credentials, passwords in URLs, cookies, `password=…`-like values and JSON fields | `[token]`, `[credentials]`, `[masked]`   |
 | Email addresses, IBANs, card numbers, phone numbers                                                | `[email]`, `[iban]`, `[card]`, `[phone]` |
 | IP addresses                                                                                       | `[ip]`                                   |

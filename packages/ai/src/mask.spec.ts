@@ -78,6 +78,9 @@ describe('maskText', () => {
     expect(mask(`POST https://hooks.slack.com/services/T000/B000/${filler} 404`)).toBe(
       'POST https://hooks.slack.com/services/[token] 404',
     );
+    expect(mask(`POST https://flows.example.com/run?sv=1.0&sig=${filler} 404`)).toBe(
+      'POST https://flows.example.com/run?sv=1.0&sig=[token] 404',
+    );
   });
 
   it('stays fast on long text made to slow it down', () => {
