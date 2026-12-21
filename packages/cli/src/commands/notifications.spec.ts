@@ -75,9 +75,10 @@ describe('peregrine notifications', () => {
     expect(ok).toBe(true);
     expect(output).toBe(
       [
-        'ID  INCIDENT  KIND    CHANNEL              TO                  STATUS   TRIES  CREATED               NOTE',
-        '2   #1        opened  slack:shop-frontend  <@U04TOMASZ01>      pending  1      2026-12-19T12:02:00Z  next try 2026-12-19T12:04:00Z: connection refused',
-        '1   #1        opened  email                tomasz@example.com  pending  1      2026-12-19T12:02:00Z  next try 2026-12-19T12:04:00Z: connection refused',
+        'ID  INCIDENT  KIND    CHANNEL              TO                                    STATUS   TRIES  CREATED               NOTE',
+        '3   #1        opened  teams:shop-frontend  Tomasz Kowalski <tomasz@example.com>  pending  1      2026-12-19T12:02:00Z  next try 2026-12-19T12:04:00Z: connection refused',
+        '2   #1        opened  slack:shop-frontend  <@U04TOMASZ01>                        pending  1      2026-12-19T12:02:00Z  next try 2026-12-19T12:04:00Z: connection refused',
+        '1   #1        opened  email                tomasz@example.com                    pending  1      2026-12-19T12:02:00Z  next try 2026-12-19T12:04:00Z: connection refused',
       ].join('\n'),
     );
   });

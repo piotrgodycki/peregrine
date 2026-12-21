@@ -427,9 +427,9 @@ export const notifications = pgTable(
   (t) => [
     index('notifications_due_idx').on(t.status, t.nextAttemptAt),
     index('notifications_incident_idx').on(t.incidentId, t.createdAt),
-    // One report per month, however many workers race to queue it.
+    // One report per month and channel, however many workers race to queue it.
     uniqueIndex('notifications_report_month_idx')
-      .on(t.reportMonth)
+      .on(t.reportMonth, t.channel)
       .where(sql`${t.kind} = 'report'`),
   ],
 );

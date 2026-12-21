@@ -62,7 +62,9 @@ jobs:
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
       - name: Scan the git history
-        run: /tmp/gitleaks git --redact --verbose .
+        # Only what this commit contains: the checkout also fetches other branches, whose
+        # findings belong to their own pull requests.
+        run: /tmp/gitleaks git --redact --verbose --log-opts=HEAD .
 
   docker:
     runs-on: ubuntu-latest

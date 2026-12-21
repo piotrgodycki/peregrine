@@ -9,7 +9,7 @@ each incident to the person who owns the project.
 > today there is the service skeleton, the configuration format with its validator,
 > the database with configuration sync, ingest of agent readings with an agent
 > simulator, the inventory with events derived from readings, vulnerability
-> findings from OSV, incidents opened by rules, email and Slack notifications to the
+> findings from OSV, incidents opened by rules, Teams, Slack and email notifications to the
 > owners, Jira issues that follow each incident, AI analysis of incidents with the project's
 > context, skills and read-only MCP tools, an MCP server for Claude Code, a monthly report
 > and a read-only web panel.
@@ -26,20 +26,20 @@ each incident to the person who owns the project.
 
 ## Repository layout
 
-| Path                       | Contents                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                               |
-| `apps/panel`               | Read-only web panel (Next.js)                                                 |
-| `packages/schema`          | Shared contracts: configuration format and agent reading                      |
-| `packages/config`          | Loading and validating a configuration repository                             |
-| `packages/ai`              | AI analysis: masking, the provider interface with Claude, MCP tools           |
-| `packages/db`              | Database schema, migrations, configuration sync, agent tokens                 |
-| `packages/jira`            | Jira Cloud client, Atlassian Document Format, webhook verification            |
-| `packages/notifications`   | Who is told about an incident, the message, and the email and Slack channels  |
-| `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents         |
-| `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                   |
-| `packages/cli`             | `peregrine` CLI: configuration, tokens, inventory, vulnerabilities, incidents |
-| `packages/simulator`       | `peregrine-simulator`: sends readings as a Node, AEM or WP agent              |
+| Path                       | Contents                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| `apps/api`                 | Central service (NestJS on Fastify, TypeScript)                                     |
+| `apps/panel`               | Read-only web panel (Next.js)                                                       |
+| `packages/schema`          | Shared contracts: configuration format and agent reading                            |
+| `packages/config`          | Loading and validating a configuration repository                                   |
+| `packages/ai`              | AI analysis: masking, the provider interface with Claude, MCP tools                 |
+| `packages/db`              | Database schema, migrations, configuration sync, agent tokens                       |
+| `packages/jira`            | Jira Cloud client, Atlassian Document Format, webhook verification                  |
+| `packages/notifications`   | Who is told about an incident, the message, and the email, Slack and Teams channels |
+| `packages/rules`           | Rule engine: metrics from readings and conditions that open incidents               |
+| `packages/vulnerabilities` | OSV client, advisory parsing, CVSS severity                                         |
+| `packages/cli`             | `peregrine` CLI: configuration, tokens, inventory, vulnerabilities, incidents       |
+| `packages/simulator`       | `peregrine-simulator`: sends readings as a Node, AEM or WP agent                    |
 
 ## Quick start
 
@@ -115,8 +115,9 @@ node packages/cli/dist/main.js incidents ack 3 --by anna
 
 See [docs/incidents.md](docs/incidents.md) for rule types, metrics and the incident lifecycle.
 
-The owners in the roles a rule names get an email, and a Slack mention in the project's
-channel, when its incident opens, comes back, gets worse or is resolved:
+The owners in the roles a rule names get a mention in the project's Teams or Slack
+channel, and an email for critical incidents (or every incident when the project has no
+chat channel), when its incident opens, comes back, gets worse or is resolved:
 
 ```sh
 node packages/cli/dist/main.js notifications

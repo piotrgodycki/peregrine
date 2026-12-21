@@ -6,6 +6,7 @@ import {
   type OutgoingMessage,
   PermanentDeliveryError,
   renderIncidentMessage,
+  teamsRecipient,
 } from '@peregrine/notifications';
 import { durationSeconds } from '@peregrine/schema';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
@@ -21,22 +22,45 @@ export type NotificationStatus = 'pending' | 'sent' | 'failed';
 export const RETRY_DELAYS_SECONDS = [60, 300, 1800, 7200, 21_600] as const;
 
 /**
- * Channels an incident of the project goes to: email when peregrine.yaml configures it,
- * and the project's Slack webhook, named `slack:<project>` since each project has its own.
+ * Chat channels of the project: its Slack and Teams webhooks, named `slack:<project>` and
+ * `teams:<project>` since each project has its own.
  */
-export function channelsFor(config: LoadedConfig, projectId: string): string[] {
+export function chatChannelsFor(config: LoadedConfig, projectId: string): string[] {
   const project = config.projects.find((p) => p.id === projectId);
   return [
-    ...(config.peregrine.channels.email ? ['email'] : []),
     ...(project?.project.notifications.slack ? [`slack:${projectId}`] : []),
+    ...(project?.project.notifications.teams ? [`teams:${projectId}`] : []),
   ];
 }
 
-/** Email addresses, or Slack mentions with names for owners without a member ID. */
+/**
+ * Channels an incident goes to: the project's chat channels, and email when peregrine.yaml
+ * configures it. A project with a chat channel gets email only as a fallback, for
+ * incidents at or above `notifications.emailFallbackFrom`; one without gets every
+ * message by email.
+ */
+export function channelsFor(config: LoadedConfig, projectId: string, severity: string): string[] {
+  const chat = chatChannelsFor(config, projectId);
+  const { emailFallbackFrom } = config.peregrine.notifications;
+  const email =
+    config.peregrine.channels.email !== undefined &&
+    (chat.length === 0 || atLeast(severity, emailFallbackFrom));
+  return [...(email ? ['email'] : []), ...chat];
+}
+
+/** Email addresses, or the chat form of each owner: a mention where the owner has an id. */
 function addressesFor(channel: string, audience: Audience): { to: string[]; cc: string[] } {
-  if (channel !== 'email') {
+  if (channel.startsWith('slack:')) {
     return {
       to: audience.to.map((r) => (r.slackUserId ? `<@${r.slackUserId}>` : r.name)),
+      cc: [],
+    };
+  }
+  if (channel.startsWith('teams:')) {
+    return {
+      to: audience.to.map((r) =>
+        teamsRecipient({ name: r.name, ...(r.teamsUpn ? { upn: r.teamsUpn } : {}) }),
+      ),
       cc: [],
     };
   }
@@ -60,17 +84,25 @@ export async function enqueueNotifications(
   let added = 0;
   for (const change of changes) {
     const { incident } = change;
-    const channels = channelsFor(config, incident.projectId);
-    if (channels.length === 0) continue;
+    let channels = channelsFor(config, incident.projectId, incident.severity);
     const history = await db
-      .select({ kind: notifications.kind, createdAt: notifications.createdAt })
+      .select({
+        kind: notifications.kind,
+        channel: notifications.channel,
+        createdAt: notifications.createdAt,
+      })
       .from(notifications)
       .where(eq(notifications.incidentId, incident.id))
       .orderBy(desc(notifications.createdAt));
 
     if (change.kind === 'resolved') {
-      // Only those who heard about the problem hear that it is over.
-      if (!history.some((n) => n.kind !== 'resolved')) continue;
+      // Only the channels that carried the problem hear that it is over.
+      const told = new Set(history.filter((n) => n.kind !== 'resolved').map((n) => n.channel));
+      const configured = [
+        ...(config.peregrine.channels.email ? ['email'] : []),
+        ...chatChannelsFor(config, incident.projectId),
+      ];
+      channels = configured.filter((channel) => told.has(channel));
     } else {
       if (!atLeast(incident.severity, minSeverity)) continue;
       const last = history[0];
@@ -83,6 +115,7 @@ export async function enqueueNotifications(
       }
     }
 
+    if (channels.length === 0) continue;
     const audience = audienceFor(config, incident.projectId, incident.ruleId);
     if (audience.to.length === 0 && audience.cc.length === 0) continue;
     const content = renderIncidentMessage(
