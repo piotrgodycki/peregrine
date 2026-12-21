@@ -55,7 +55,9 @@ export function teamsPayload(message: OutgoingMessage) {
   const label = /^\[([^\]]+)\]/.exec(headline)?.[1] ?? '';
   // The signature explains email delivery; the channel itself says where this comes from.
   const body = message.text.split('\n-- \n')[0]?.trimEnd() ?? '';
-  const details = body.length > MAX_DETAILS ? `${body.slice(0, MAX_DETAILS - 1)}…` : body;
+  const cut = body.length > MAX_DETAILS ? `${body.slice(0, MAX_DETAILS - 1)}…` : body;
+  // Teams collapses runs of spaces; no-break spaces keep the columns and indentation.
+  const details = cut.replace(/^ +| {2,}/gm, (spaces) => '\u00a0'.repeat(spaces.length));
 
   const people = message.to.map(parseTeamsRecipient);
   const mentioned = people.filter((p): p is Required<TeamsMention> => p.upn !== undefined);

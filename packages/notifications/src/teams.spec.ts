@@ -67,7 +67,7 @@ describe('teamsPayload', () => {
         inlines: [
           {
             type: 'TextRun',
-            text: 'A critical incident was opened in Shop frontend.\n\nTake it:    peregrine incidents ack 1 --by <you>',
+            text: 'A critical incident was opened in Shop frontend.\n\nTake it:\u00a0\u00a0\u00a0\u00a0peregrine incidents ack 1 --by <you>',
             fontType: 'Monospace',
           },
         ],
@@ -85,6 +85,13 @@ describe('teamsPayload', () => {
     expect(medium.body[1]).toMatchObject({ inlines: [{ color: 'warning' }] });
     const report = cardOf(teamsPayload({ ...message, subject: '[Peregrine] Monthly report' }));
     expect(report.body[1]).toMatchObject({ inlines: [{ color: 'default' }] });
+  });
+
+  it('keeps columns and indentation that Teams would collapse', () => {
+    const card = cardOf(teamsPayload({ ...message, text: 'Details:\n  status: failed\nA b' }));
+    expect(card.body[2]).toMatchObject({
+      inlines: [{ text: 'Details:\n\u00a0\u00a0status: failed\nA b' }],
+    });
   });
 
   it('cuts long details well below the size Teams accepts', () => {
