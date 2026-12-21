@@ -121,6 +121,7 @@ export {
 } from './ai.js';
 export {
   createPersonToken,
+  findPersonByToken,
   type IssuedPersonToken,
   listPersonTokens,
   PersonTokenError,
@@ -140,3 +141,10 @@ export {
   type ReportFinding,
 } from './report.js';
 export { formatMinutes, renderMonthlyReport } from './report-text.js';
+export {
+  type ConfigDeploymentRow,
+  listConfigDeployments,
+  listProjectSummaries,
+  type ProjectOwner,
+  type ProjectSummary,
+} from './panel.js';

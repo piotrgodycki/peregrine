@@ -2,7 +2,9 @@ name: peregrine
 
 services:
   api:
-    build: .
+    build:
+      context: .
+      target: api
     environment:
       DATABASE_URL: postgresql://peregrine:peregrine@postgres:5432/peregrine
       REDIS_URL: redis://redis:6379
@@ -17,6 +19,21 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  panel:
+    build:
+      context: .
+      target: panel
+    environment:
+      # The panel only reads; point PANEL_DATABASE_URL at a role with SELECT privileges.
+      PANEL_DATABASE_URL: postgresql://peregrine:peregrine@postgres:5432/peregrine
+      # Session cookies are Secure by default; this allows plain HTTP for local use only.
+      PANEL_COOKIE_SECURE: 'false'
+    ports:
+      - '3001:3001'
+    depends_on:
+      api:
         condition: service_healthy
 
   postgres:

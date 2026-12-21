@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS_FOLDER } from './database.js';
 import {
   createPersonToken,
+  findPersonByToken,
   listPersonTokens,
   revokePersonToken,
   verifyPersonToken,
@@ -57,5 +58,12 @@ describe('person tokens', () => {
     expect(await verifyPersonToken(db, 'pgr_agent-token')).toBeUndefined();
     expect(await verifyPersonToken(db, `pgp_${'a'.repeat(43)}`)).toBeUndefined();
     await expect(revokePersonToken(db, 'pgp_missing')).rejects.toThrow('No person token matches');
+  });
+
+  it('finds the person of a token without recording its use', async () => {
+    const issued = await createPersonToken(db, 'anna');
+    expect(await findPersonByToken(db, issued.token)).toMatchObject({ personId: 'anna' });
+    expect(await listPersonTokens(db, { personId: 'anna' })).toMatchObject([{ lastUsedAt: null }]);
+    expect(await findPersonByToken(db, 'not-a-token')).toBeUndefined();
   });
 });
