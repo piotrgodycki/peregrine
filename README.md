@@ -202,4 +202,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 
 ## License
 
-To be decided before the first public release.
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
