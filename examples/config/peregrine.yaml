@@ -39,8 +39,11 @@ ai:
     monthlyUsd: 50
   maxToolCalls: 10
 
-# A monthly report by email on the 1st: incidents, reaction times, outdated versions, costs.
+# A monthly report on the 1st, by email and in Teams: incidents, reaction times, outdated versions, costs.
 reports:
   recipients:
     - anna
     - tomasz
+  # The report also goes to this Teams channel (a Workflows webhook).
+  teams:
+    webhook: ${secret:TEAMS_WEBHOOK_REPORTS}

@@ -59,6 +59,17 @@ describe('peregrine.yaml', () => {
       peregrineFile.safeParse({ ...minimal, incidents: { reopenWithin: 'a day' } }).success,
     ).toBe(false);
   });
+
+  it('sends the monthly report by email, to Teams or both, but somewhere', () => {
+    const teams = { webhook: '${secret:TEAMS_WEBHOOK_REPORTS}' };
+    expect(peregrineFile.safeParse({ ...minimal, reports: { teams } }).success).toBe(true);
+    expect(
+      peregrineFile.safeParse({ ...minimal, reports: { recipients: ['anna'], teams } }).success,
+    ).toBe(true);
+    expect(peregrineFile.safeParse({ ...minimal, reports: {} }).error?.issues[0]?.message).toBe(
+      'name recipients, a teams webhook or both',
+    );
+  });
 });
 
 describe('rules.yaml', () => {

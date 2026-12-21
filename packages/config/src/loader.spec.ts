@@ -62,6 +62,7 @@ describe('loadConfig', () => {
         'TEAMS_WEBHOOK_SHOP',
         'SLACK_WEBHOOK_SHOP',
         'TEAMS_WEBHOOK_CORPORATE',
+        'TEAMS_WEBHOOK_REPORTS',
         'GITHUB_MCP_TOKEN',
         'ANTHROPIC_API_KEY',
       ]),
@@ -300,6 +301,7 @@ describe('checkSecrets', () => {
     );
 
     expect(issues.map((i) => i.message)).toEqual([
+      'secret TEAMS_WEBHOOK_REPORTS is not set',
       'secret TEAMS_WEBHOOK_CORPORATE is not set',
       'secret TEAMS_WEBHOOK_SHOP is not set',
       'secret SLACK_WEBHOOK_SHOP is not set',

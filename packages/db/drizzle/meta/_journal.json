@@ -71,6 +71,13 @@
       "when": 1797807954415,
       "tag": "0009_report_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797887123644,
+      "tag": "0010_report_per_channel",
+      "breakpoints": true
     }
   ]
 }

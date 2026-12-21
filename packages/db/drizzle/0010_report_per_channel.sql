@@ -1,0 +1,2 @@
+DROP INDEX "notifications_report_month_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "notifications_report_month_idx" ON "notifications" USING btree ("report_month","channel") WHERE "notifications"."kind" = 'report';

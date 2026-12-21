@@ -263,11 +263,21 @@
             "type": "string",
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           }
+        },
+        "teams": {
+          "type": "object",
+          "properties": {
+            "webhook": {
+              "type": "string",
+              "pattern": "^\\$\\{secret:([A-Z][A-Z0-9_]*)\\}$"
+            }
+          },
+          "required": [
+            "webhook"
+          ],
+          "additionalProperties": false
         }
       },
-      "required": [
-        "recipients"
-      ],
       "additionalProperties": false
     }
   },
