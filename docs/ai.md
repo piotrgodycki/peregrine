@@ -40,6 +40,8 @@ ai:
 Create the API key in the Claude Console at <https://platform.claude.com/>. It comes
 from the environment variable that `${secret:...}` names.
 
+The chat of the web panel has its own section, `ai.chat`: see [chat.md](chat.md).
+
 ## What the model gets
 
 - **System prompt:** how to analyse and prioritise, then the project's name, stack and

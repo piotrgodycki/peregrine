@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { chatStatus } from '../lib/chat-api';
 import { currentSession } from '../lib/session';
 import { signOut } from './actions';
 import './globals.css';
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
+  const chat = session && (await chatStatus()).available;
   return (
     <html lang="en">
       <body>
@@ -25,6 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <nav>
                 <Link href="/">Projects</Link>
                 <Link href="/incidents">Incidents</Link>
+                {chat && <Link href="/chat">Chat</Link>}
                 <Link href="/config">Configuration</Link>
               </nav>
               <form action={signOut} className="who">
