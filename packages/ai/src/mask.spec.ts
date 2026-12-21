@@ -47,9 +47,7 @@ describe('maskText', () => {
   });
 
   it('masks credentials whatever way the log writes them', () => {
-    expect(mask('aws_secret_access_key=wJalrXUtnFEMI7MDENG')).toBe(
-      'aws_secret_access_key=[masked]',
-    );
+    expect(mask('aws_secret_access_key=hunter22')).toBe('aws_secret_access_key=[masked]');
     expect(mask('dbPassword=hunter22, retry 3')).toBe('dbPassword=[masked], retry 3');
     expect(mask('password="my long pass" user=bob')).toBe('password="[masked]" user=bob');
     expect(mask('password=[hunter22')).toBe('password=[masked]');

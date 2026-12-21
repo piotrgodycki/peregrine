@@ -1,6 +1,7 @@
-# Test fixtures that look like credentials but are not: a fake Stripe key and a sample JWT
+# Test fixtures that look like credentials but are not: fake Stripe and AWS keys and a sample JWT
 # used to check that the AI layer masks them. Format: commit:file:rule:line.
 62f5caff283fc18d2299a86b3d506ad8ab48a8ac:packages/ai/src/mask.spec.ts:jwt:42
 62f5caff283fc18d2299a86b3d506ad8ab48a8ac:packages/ai/src/claude.spec.ts:stripe-access-token:52
 39f821120d840ab892e76d3e60a1e183d0f98894:packages/ai/src/claude.spec.ts:stripe-access-token:52
 9fdd8f308633ad68867c4c1c4a986f6bb75e9660:packages/ai/src/mask.spec.ts:jwt:42
+f273fe2ec54440b535b63b8f2b50a67433c1bcaa:packages/ai/src/mask.spec.ts:generic-api-key:50
