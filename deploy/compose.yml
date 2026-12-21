@@ -1,0 +1,78 @@
+# Production deployment of Peregrine with the published images.
+#
+#   /opt/peregrine/
+#     compose.yml   this file
+#     .env          secrets and settings (see .env.example next to this file)
+#     config/       checkout of your configuration repository, shipped by its deploy workflow
+#     config.env    CONFIG_COMMIT=<sha>, written by the same workflow
+#
+# Start: docker compose up -d. After a configuration change the workflow recreates the
+# api service, which applies the new configuration on start.
+name: peregrine
+
+services:
+  api:
+    image: ghcr.io/piotrgodycki/peregrine:${PEREGRINE_VERSION:-edge}
+    restart: unless-stopped
+    env_file:
+      - .env
+      - path: config.env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://peregrine:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/peregrine
+      REDIS_URL: redis://redis:6379
+      CONFIG_DIR: /config
+    volumes:
+      - ./config:/config:ro
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  panel:
+    image: ghcr.io/piotrgodycki/peregrine-panel:${PEREGRINE_VERSION:-edge}
+    restart: unless-stopped
+    environment:
+      PANEL_DATABASE_URL: postgresql://peregrine_panel:${PANEL_DB_PASSWORD:?set PANEL_DB_PASSWORD in .env}@postgres:5432/peregrine
+      PANEL_COOKIE_SECURE: ${PANEL_COOKIE_SECURE:-true}
+    ports:
+      - '127.0.0.1:3001:3001'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: peregrine
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: peregrine
+      PANEL_DB_PASSWORD: ${PANEL_DB_PASSWORD:?set PANEL_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U peregrine']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:
