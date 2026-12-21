@@ -61,6 +61,10 @@ notifications:
 The SMTP password comes from the environment variable that `${secret:...}` names
 (`SMTP_PASSWORD` above).
 
+With a `user`, the connection must be encrypted: `secure: true` (usually port 465), or
+STARTTLS, which the server has to offer. Otherwise nothing is sent and the message is
+retried. Only a mail server on `localhost` may take a login without TLS.
+
 ## Slack
 
 A project with a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) gets
