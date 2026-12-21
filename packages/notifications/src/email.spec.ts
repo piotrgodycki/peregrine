@@ -99,4 +99,23 @@ describe('createEmailChannel', () => {
     ).rejects.toThrow(/mailbox unavailable/);
     await channel.close?.();
   });
+
+  it('does not send a password to a remote server without TLS', async () => {
+    const { port, received } = await startServer();
+    const channel = createEmailChannel({
+      from: 'peregrine@example.com',
+      // Reaches the local server, but is not one of the loopback names that may skip TLS.
+      host: '0.0.0.0',
+      port,
+      secure: false,
+      user: 'peregrine@example.com',
+      password: 'secret',
+    });
+
+    await expect(
+      channel.send({ to: ['tomasz@example.com'], cc: [], subject: 's', text: 't' }),
+    ).rejects.toThrow(/STARTTLS/);
+    expect(received).toEqual([]);
+    await channel.close?.();
+  });
 });

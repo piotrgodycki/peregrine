@@ -60,6 +60,10 @@ notifications:
 The SMTP password comes from the environment variable that `${secret:...}` names
 (`SMTP_PASSWORD` above).
 
+With a `user`, the connection must be encrypted: `secure: true` (usually port 465), or
+STARTTLS, which the server has to offer. Otherwise nothing is sent and the message is
+retried. Only a mail server on `localhost` may take a login without TLS.
+
 ## Email as a fallback
 
 A project with a Teams or Slack channel gets email only for incidents at or above

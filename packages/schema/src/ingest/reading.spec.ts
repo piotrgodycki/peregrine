@@ -26,6 +26,18 @@ describe('parseReading', () => {
     expect(result.reading.platform).toEqual({});
   });
 
+  it('replaces characters PostgreSQL cannot store', () => {
+    const result = parseReading({
+      ...minimal,
+      agent: { name: 'agent\0', version: '\ud83d\ude00 \ud83d' },
+    });
+
+    expect(result.ok && result.reading.agent).toEqual({
+      name: 'agent\ufffd',
+      version: '\ud83d\ude00 \ufffd',
+    });
+  });
+
   it('drops unknown fields, so newer agents work with an older central service', () => {
     const result = parseReading({ ...minimal, gpu: { model: 'none' } });
 

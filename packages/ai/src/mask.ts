@@ -30,7 +30,25 @@ interface Rule {
 
 const MIN_SECRET_LENGTH = 6;
 
-/** Credentials first, so a token inside a URL is masked before the URL rules see it. */
+/** Names of settings and fields that hold a credential, as they appear in logs. */
+const CREDENTIAL_NAME =
+  '(?:password|passwd|pwd|passphrase|secret|token|credentials?|session[_-]?id|(?:api|access|private)[_-]?key)';
+
+/** `DB_PASSWORD=`, `"dbPassword": ` or, in JSON inside a string, `\\"password\\":`. */
+const CREDENTIAL_ASSIGNMENT = String.raw`(?<!\[)\b\w{0,64}?${CREDENTIAL_NAME}\s{0,10}(?:\\{0,3}["'])?\s{0,10}[:=]\s{0,10}`;
+
+/** A value an earlier rule already replaced, such as `[token]` or `[secret:NAME]`. */
+const ALREADY_MASKED = String.raw`\[(?:secret:\w+|[a-z-]+)\]`;
+
+/** The same names as object keys, compared in snake_case. */
+const CREDENTIAL_KEY =
+  /(?:^|_)(?:password|passwd|pwd|passphrase|secret|token|credentials?|session_?id|(?:api|access|private)_?key|authorization|cookie)$/;
+
+/**
+ * Credentials first, so a token inside a URL is masked before the URL rules see it.
+ * Logs and tool results can hold text an attacker wrote, so repetitions are bounded:
+ * matching must stay linear in the length of the text.
+ */
 const RULES: Rule[] = [
   {
     kind: 'private-key',
@@ -45,7 +63,7 @@ const RULES: Rule[] = [
   {
     kind: 'token',
     pattern:
-      /\b(?:sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20,})\b/g,
+      /\b(?:sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test)_[A-Za-z0-9]{10,}|pg[rp]_[A-Za-z0-9_-]{40,43}|npm_[A-Za-z0-9]{36}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20,})\b/g,
     replacement: '[token]',
   },
   {
@@ -55,18 +73,46 @@ const RULES: Rule[] = [
   },
   {
     kind: 'url-credentials',
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi,
+    // The user can be empty (`redis://:password@host`) and the password can contain `@`.
+    pattern: /\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/:@]{0,256}:[^\s/?#"']{1,256}@/gi,
     replacement: '$1[credentials]@',
   },
   {
+    kind: 'token',
+    pattern: /(\bhooks\.slack\.com\/services\/)[A-Za-z0-9/_-]+/gi,
+    replacement: '$1[token]',
+  },
+  {
+    // Signed URLs, such as a Teams Workflows webhook: the signature is all it takes to use one.
+    kind: 'token',
+    pattern: /([?&]sig(?:nature)?=)[^\s&"'<>]+/gi,
+    replacement: '$1[token]',
+  },
+  {
+    kind: 'cookie',
+    pattern: /\b(cookie["']?\s{0,10}:\s{0,10}["']?)[^\s=;"']{1,256}=[^\r\n"']{1,4096}/gi,
+    replacement: '$1[masked]',
+  },
+  {
+    // A quoted value is masked up to its closing quote, spaces and escaped quotes included.
     kind: 'credential',
-    pattern:
-      /(?<!\[)\b((?:\w*?[_-])?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token|client[_-]?secret)\s*["']?\s*[:=]\s*["']?)(?!\[)[^\s"',;&]{3,}/gi,
+    pattern: new RegExp(
+      String.raw`(${CREDENTIAL_ASSIGNMENT}(\\{0,3}["']))(?!\2|${ALREADY_MASKED})[^\r\n]{1,4096}?(?=(?<!\\)\2)`,
+      'gi',
+    ),
+    replacement: '$1[masked]',
+  },
+  {
+    kind: 'credential',
+    pattern: new RegExp(
+      String.raw`(${CREDENTIAL_ASSIGNMENT}["']?)(?!${ALREADY_MASKED})[^\s"',;&]{3,}`,
+      'gi',
+    ),
     replacement: '$1[masked]',
   },
   {
     kind: 'email',
-    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    pattern: /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,}\b/g,
     replacement: '[email]',
   },
   {
@@ -131,7 +177,10 @@ export function maskText(text: string, options: MaskOptions = {}): MaskResult {
   return { text: masked, counts };
 }
 
-/** Masks every string in a JSON-like value, keys included. */
+/**
+ * Masks every string in a JSON-like value, keys included. The value of a key that names a
+ * credential (`password`, `x-api-key`, `accessToken`) is masked whatever it looks like.
+ */
 export function maskValue<T>(
   value: T,
   options: MaskOptions = {},
@@ -140,19 +189,36 @@ export function maskValue<T>(
   const add = (more: Record<string, number>) => {
     for (const [kind, n] of Object.entries(more)) counts[kind] = (counts[kind] ?? 0) + n;
   };
-  const walk = (item: unknown): unknown => {
+  const walk = (item: unknown, credential = false): unknown => {
     if (typeof item === 'string') {
       const result = maskText(item, options);
+      if (credential && item !== '' && !FULLY_MASKED.test(result.text)) {
+        add({ credential: 1 });
+        return '[masked]';
+      }
       add(result.counts);
       return result.text;
     }
-    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === 'number' && credential) {
+      add({ credential: 1 });
+      return '[masked]';
+    }
+    if (Array.isArray(item)) return item.map((entry) => walk(entry, credential));
     if (item && typeof item === 'object' && !(item instanceof Date)) {
-      return Object.fromEntries(Object.entries(item).map(([k, v]) => [walk(k) as string, walk(v)]));
+      return Object.fromEntries(
+        Object.entries(item).map(([k, v]) => [walk(k) as string, walk(v, namesCredential(k))]),
+      );
     }
     return item;
   };
   return { value: walk(value) as T, counts };
+}
+
+const FULLY_MASKED = new RegExp(`^(?:(?:Bearer|Basic|Token) )?${ALREADY_MASKED}$`, 'i');
+
+function namesCredential(key: string): boolean {
+  const snakeCase = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_');
+  return CREDENTIAL_KEY.test(snakeCase.toLowerCase());
 }
 
 function base64(value: string): string {

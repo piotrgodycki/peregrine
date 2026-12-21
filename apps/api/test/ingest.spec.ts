@@ -90,6 +90,17 @@ describe('POST /v1/ingest', () => {
     });
   });
 
+  it('stores a reading whose logs carry NUL characters from a request', async () => {
+    const reading = nodeSimulation(3).next();
+    const at = reading.collectedAt;
+    const log = { source: 'nginx', level: 'error', fingerprint: 'f\0', count: 1 };
+    const logs = [{ ...log, message: 'GET /\0 \ud83d', firstSeenAt: at, lastSeenAt: at }];
+
+    const response = await post(issued.token, { ...reading, logs });
+
+    expect(response.statusCode).toBe(202);
+  });
+
   it('answers a resent reading as a duplicate without storing it twice', async () => {
     const reading = nodeSimulation(2).next();
 

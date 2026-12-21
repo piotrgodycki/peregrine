@@ -51,8 +51,15 @@ Priority:
 
 Answer with the analysis as JSON in the required format, in English. Keep the summary to two or three sentences and each next step to one action.`;
 
+/** The tags of the prompt, opening or closing, when they appear inside data. */
+const PROMPT_TAG = /<(?=\s{0,10}\/?\s{0,10}(?:incident|logs|project|project_context|skill)\b)/gi;
+
+/**
+ * Wraps data in a tag. Tags inside the data are escaped, so a log line cannot close
+ * `<logs>` and pass what follows as instructions.
+ */
 function tag(name: string, body: string, attributes = ''): string {
-  return `<${name}${attributes}>\n${body.trim()}\n</${name}>`;
+  return `<${name}${attributes}>\n${body.trim().replace(PROMPT_TAG, '&lt;')}\n</${name}>`;
 }
 
 function iso(date: Date): string {

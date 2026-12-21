@@ -66,5 +66,8 @@ grant select on all tables in schema public to peregrine_panel;
 alter default privileges in schema public grant select on tables to peregrine_panel;
 ```
 
+Every page is sent with headers that forbid framing it, posting its forms elsewhere and
+telling other sites its URLs.
+
 Put the panel behind HTTPS (a reverse proxy or your platform's load balancer) before
 exposing it outside your network.

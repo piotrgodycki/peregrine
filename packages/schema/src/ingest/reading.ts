@@ -240,6 +240,23 @@ export type ParseReadingResult =
   | { ok: false; reason: 'invalid'; issues: ReadingIssue[] };
 
 /**
+ * Replaces what PostgreSQL cannot store in text and jsonb (NUL characters and unpaired
+ * surrogates) with U+FFFD. Log lines can carry such bytes from any visitor's request, and
+ * one of them must not make the central service refuse the whole reading.
+ */
+function storable(value: unknown): unknown {
+  if (typeof value === 'string') {
+    // With the `u` flag a surrogate matches only when it is not part of a pair.
+    return value.replaceAll('\0', '\uFFFD').replace(/\p{Surrogate}/gu, '\uFFFD');
+  }
+  if (Array.isArray(value)) return value.map(storable);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, storable(item)]));
+  }
+  return value;
+}
+
+/**
  * Validates a payload from an agent. An unsupported or missing version is reported
  * separately, so the agent can tell that it needs an upgrade rather than a fix.
  */
@@ -254,7 +271,7 @@ export function parseReading(payload: unknown): ParseReadingResult {
       supported: SUPPORTED_INGEST_VERSIONS,
     };
   }
-  const result = reading.safeParse(payload);
+  const result = reading.safeParse(storable(payload));
   if (!result.success) {
     return {
       ok: false,
