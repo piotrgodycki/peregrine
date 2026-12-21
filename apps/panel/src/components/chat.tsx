@@ -1,6 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
@@ -408,7 +407,7 @@ function ConversationItem({
   return (
     <li className={current ? 'current' : undefined}>
       <Link
-        href={`/chat/${conversation.id}` as Route}
+        href={`/chat/${conversation.id}`}
         aria-current={current ? 'page' : undefined}
         prefetch={false}
       >

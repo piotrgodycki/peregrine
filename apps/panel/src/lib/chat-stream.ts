@@ -32,6 +32,11 @@ export async function* chatEvents(body: ReadableStream<Uint8Array>): AsyncGenera
  * The panel path of a link in an answer, or undefined for any other address. An answer can
  * quote logs, so a link that leads out of the panel could carry data away on a click.
  */
-export function panelPath(href: string | undefined): string | undefined {
-  return href && /^\/(?:incidents\/\d+|projects\/[a-z0-9-]+)$/.test(href) ? href : undefined;
+export function panelPath(
+  href: string | undefined,
+): `/incidents/${string}` | `/projects/${string}` | undefined {
+  const incident = /^\/incidents\/(\d+)$/.exec(href ?? '')?.[1];
+  if (incident) return `/incidents/${incident}`;
+  const project = /^\/projects\/([a-z0-9-]+)$/.exec(href ?? '')?.[1];
+  return project ? `/projects/${project}` : undefined;
 }

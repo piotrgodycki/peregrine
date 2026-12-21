@@ -1,4 +1,3 @@
-import type { Route } from 'next';
 import Link from 'next/link';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -19,7 +18,7 @@ export function ChatAnswer({ text }: { text: string }) {
         components={{
           a: ({ href, children }) => {
             const path = panelPath(href);
-            return path ? <Link href={path as Route}>{children}</Link> : <span>{children}</span>;
+            return path ? <Link href={path}>{children}</Link> : <span>{children}</span>;
           },
           table: ({ children }) => (
             <div className="chat-table">
