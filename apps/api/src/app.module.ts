@@ -1,6 +1,7 @@
 import { type DynamicModule, Logger, Module } from '@nestjs/common';
 import { createOsvClient } from '@peregrine/vulnerabilities';
 import { aiProviderFor } from './ai/ai-provider.js';
+import { ChatModule } from './chat/chat.module.js';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
@@ -28,6 +29,7 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [
+        ChatModule,
         ConfigModule.forRoot(env),
         IncidentsModule,
         IngestModule,

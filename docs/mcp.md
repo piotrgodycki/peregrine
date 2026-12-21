@@ -8,11 +8,14 @@ fix them with the same context and tools the AI analysis used: the project's
 
 | Tool                   | What it returns or does                                                                                |
 | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `list_projects`        | Projects with their owners' names, reporting servers and open incidents by severity                    |
 | `list_incidents`       | Incidents by project and status, most severe and most recent first (default: open and acknowledged)    |
 | `get_incident`         | One incident with details, timeline, Jira issue, newest AI analysis and the log groups from before it  |
 | `get_project`          | Description, stack, servers, owners by role, MCP servers, skills and `context.md` of a project         |
 | `get_skill`            | The full `SKILL.md` of one of the project's skills                                                     |
 | `get_inventory`        | Each server's agent status, its components with versions, and open vulnerability findings              |
+| `list_vulnerabilities` | Open vulnerability findings by project and severity, with the versions that fix them                   |
+| `find_component`       | Where a package, runtime or service runs across projects, optionally in a version range                |
 | `acknowledge_incident` | Marks an open incident as acknowledged by the person of the token; the only tool that changes anything |
 
 Results are masked like everything else that goes to a model: values of the
