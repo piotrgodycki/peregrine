@@ -43,9 +43,52 @@ export interface AnalysisOutcome {
   detail?: string;
 }
 
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface ChatRequest {
+  /** Instructions that are the same for every conversation. */
+  system: string;
+  /** The conversation up to the question to answer, already masked. */
+  messages: ChatTurn[];
+  tools: AiTool[];
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  /** The answer stops when its cost reaches this many US dollars. */
+  maxCostUsd: number;
+  /** Stops the answer, for example when the person closes the page. */
+  signal: AbortSignal;
+  /** Called with each piece of the answer as the model writes it. */
+  onText: (text: string) => void;
+}
+
+export interface ChatOutcome {
+  stop:
+    | 'done'
+    /** The signal stopped it. */
+    | 'stopped'
+    /** The answer reached the longest length allowed. */
+    | 'length'
+    | 'budget'
+    | 'refusal'
+    /** The provider could not be reached or failed. */
+    | 'failed';
+  model: string;
+  usage: TokenUsage;
+  costUsd: number;
+  /** Why it failed, for the log. */
+  detail?: string;
+}
+
 /** An AI service that can analyse incidents. Claude is the first one. */
 export interface AiProvider {
   readonly name: string;
   readonly model: string;
   analyze(request: AnalysisRequest): Promise<AnalysisOutcome>;
+  /**
+   * Answers in a conversation. Does not throw: whatever ends the answer, the outcome says
+   * what it cost. A provider without it cannot serve the panel's chat.
+   */
+  chat?(request: ChatRequest): Promise<ChatOutcome>;
 }

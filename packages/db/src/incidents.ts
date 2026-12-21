@@ -477,6 +477,8 @@ async function requirePerson(db: Executor, personId: string): Promise<void> {
 
 export interface IncidentFilter {
   projectId?: string;
+  /** Only incidents of these projects. */
+  projectIds?: string[];
   /** Default: open and acknowledged. */
   statuses?: IncidentStatus[];
   limit?: number;
@@ -497,6 +499,7 @@ export async function listIncidents(
       and(
         isNull(projects.archivedAt),
         filter.projectId ? eq(incidents.projectId, filter.projectId) : undefined,
+        filter.projectIds ? inArray(incidents.projectId, filter.projectIds) : undefined,
         inArray(incidents.status, filter.statuses ?? ['open', 'acknowledged']),
       ),
     )

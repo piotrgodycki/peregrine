@@ -246,6 +246,45 @@
             "output"
           ],
           "additionalProperties": false
+        },
+        "chat": {
+          "type": "object",
+          "properties": {
+            "effort": {
+              "default": "low",
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "perAnswerUsd": {
+              "default": 0.5,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "monthlyUsd": {
+              "default": 20,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "maxToolCalls": {
+              "default": 15,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "retentionDays": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

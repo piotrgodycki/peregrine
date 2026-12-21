@@ -562,3 +562,63 @@ export const personTokens = pgTable(
     index('person_tokens_person_idx').on(t.personId),
   ],
 );
+
+/**
+ * Conversations with the AI in the web panel. Each belongs to one person, is shown only to
+ * them and is deleted some days after its last message.
+ */
+export const chatConversations = pgTable(
+  'chat_conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => people.id),
+    title: text('title').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('chat_conversations_person_idx').on(t.personId, t.lastMessageAt),
+    index('chat_conversations_age_idx').on(t.lastMessageAt),
+  ],
+);
+
+/** Messages of a conversation, masked as the model saw them. */
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: serial('id').primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: 'cascade' }),
+    /** `user` or `assistant`. */
+    role: text('role').notNull(),
+    text: text('text').notNull(),
+    /** For an answer: `done`, `stopped`, `length`, `budget`, `refusal` or `failed`. */
+    status: text('status').notNull(),
+    /** The tools an answer used, with their masked input. */
+    tools: jsonb('tools').notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('chat_messages_conversation_idx').on(t.conversationId, t.id)],
+);
+
+/** What each answer cost. Kept when its conversation is deleted, so the budget holds. */
+export const chatUsage = pgTable(
+  'chat_usage',
+  {
+    id: serial('id').primaryKey(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => people.id),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    cacheWriteTokens: integer('cache_write_tokens').notNull(),
+    cacheReadTokens: integer('cache_read_tokens').notNull(),
+    costUsd: doublePrecision('cost_usd').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('chat_usage_created_idx').on(t.createdAt)],
+);

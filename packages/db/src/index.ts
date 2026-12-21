@@ -148,3 +148,20 @@ export {
   type ProjectOwner,
   type ProjectSummary,
 } from './panel.js';
+export {
+  addAnswer,
+  addQuestion,
+  type ChatAnswerStatus,
+  type ChatConversation,
+  ChatError,
+  type ChatMessage,
+  type ChatToolUse,
+  deleteConversation,
+  deleteOldConversations,
+  type FinishedAnswer,
+  getConversation,
+  listConversations,
+  monthlyChatSpendUsd,
+  type NewQuestion,
+  renameConversation,
+} from './chat.js';
