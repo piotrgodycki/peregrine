@@ -1,19 +1,21 @@
 # Monthly report
 
-On the 1st of each month Peregrine emails last month's report to the people in
-`reports.recipients`:
+On the 1st of each month Peregrine sends last month's report by email to the people in
+`reports.recipients`, to a Teams channel, or both:
 
 ```yaml
 # peregrine.yaml
 reports:
-  recipients: # people from people.yaml
+  recipients: # people from people.yaml, by email
     - anna
     - tomasz
+  teams: # a Teams Workflows webhook, see docs/notifications.md
+    webhook: ${secret:TEAMS_WEBHOOK_REPORTS}
 ```
 
-The report goes through the email channel (`channels.email`) and the notification
-outbox, so it is retried like any other message and shows up in
-`peregrine notifications`. It is queued once per month, in the first three days of the
+Email goes through the email channel (`channels.email`) and Teams through the
+`teams:reports` channel, both through the notification outbox, so the report is retried
+like any other message and shows up in `peregrine notifications`. It is queued once per month, in the first three days of the
 month, so a deploy in the middle of a month does not send an old report.
 
 ## Contents
