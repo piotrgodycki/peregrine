@@ -179,6 +179,14 @@ pnpm --filter @peregrine/panel run dev   # http://localhost:3001
 
 See [docs/panel.md](docs/panel.md) for the pages, sign-in and a read-only database role.
 
+## Deployment
+
+CI publishes container images of the API and the panel to GitHub Container Registry
+(`ghcr.io/piotrgodycki/peregrine`, `ghcr.io/piotrgodycki/peregrine-panel`). The
+[`deploy/`](deploy) template runs them with PostgreSQL and Redis, and the configuration
+repository ships its validated commits to the server after merge. See
+[docs/deployment.md](docs/deployment.md).
+
 ## Development
 
 ```sh
@@ -188,6 +196,9 @@ pnpm test        # Vitest
 pnpm build       # compile all packages
 pnpm format      # Prettier
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 
