@@ -4,10 +4,36 @@ import { z } from 'zod';
 /** A duration such as `30m` or `6h`, read as seconds. */
 const seconds = duration.transform(durationSeconds);
 
+/** Plain HTTP is only for development; AI apps refuse to connect over it. */
+const publicUrl = z
+  .url({ protocol: /^https?$/ })
+  .refine((value) => {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    );
+  }, 'must use https')
+  .refine((value) => {
+    const url = new URL(value);
+    return url.href === `${url.origin}/`;
+  }, 'must be only the scheme and host, such as https://peregrine.example.com')
+  .transform((value) => new URL(value).origin);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /**
+   * Address people and AI apps reach this service at. Turns on signing in to the MCP
+   * server from Claude, ChatGPT and other apps; without it only person tokens work.
+   */
+  PUBLIC_URL: publicUrl.optional(),
+  /** Addresses more AI apps may return to after signing in, separated by commas. */
+  OAUTH_REDIRECT_URIS: z
+    .string()
+    .default('')
+    .transform((value) => value.split(/[\s,]+/).filter(Boolean))
+    .pipe(z.array(z.url())),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'log', 'debug', 'verbose']).default('log'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
