@@ -166,3 +166,11 @@ export {
   type NewQuestion,
   renameConversation,
 } from './chat.js';
+export {
+  type IncidentTrend,
+  incidentTrend,
+  type IncidentTrendFilter,
+  type ServerLoad,
+  serverLoad,
+  type TrendPeriod,
+} from './trends.js';

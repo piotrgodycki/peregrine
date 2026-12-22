@@ -147,6 +147,8 @@ describe('Peregrine MCP server', () => {
       ['list_projects', true],
       ['list_incidents', true],
       ['get_incident', true],
+      ['get_incident_trend', true],
+      ['get_server_load', true],
       ['get_project', true],
       ['get_skill', true],
       ['get_inventory', true],
@@ -176,6 +178,32 @@ describe('Peregrine MCP server', () => {
     expect(await call('get_incident', { id: 999 })).toMatchObject({
       isError: true,
       text: 'There is no incident 999.',
+    });
+  });
+
+  it('counts incidents and the load of servers over time', async () => {
+    const trend = { project: 'shop-frontend', period: 'day', last: 2, timeZone: 'Europe/Warsaw' };
+    const { opened } = (await call('get_incident_trend', trend)).json() as {
+      opened: { group: string; counts: number[] }[];
+    };
+    expect(opened).toMatchObject([{ group: 'critical' }]);
+    expect(opened[0]?.counts.reduce((a, b) => a + b)).toBe(1);
+
+    const load = (await call('get_server_load', { project: 'shop-frontend', hours: 1 })).json();
+    expect(load).toMatchObject({
+      intervalMinutes: 5,
+      servers: [
+        {
+          server: 'web-2',
+          at: expect.arrayContaining([
+            expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d$/),
+          ]) as unknown,
+          cpuPercent: expect.arrayContaining([expect.any(Number)]) as unknown,
+        },
+      ],
+    });
+    expect(await call('get_incident_trend', { ...trend, timeZone: 'Mars' })).toMatchObject({
+      isError: true,
     });
   });
 
@@ -234,6 +262,10 @@ describe('Peregrine MCP server', () => {
       isError: true,
       text: 'There is no project "shop-frontend". Projects: company-blog, corporate-site.',
     };
+    const periods = { period: 'day', last: 2 };
+    expect((await as('get_incident_trend', periods)).json()).toMatchObject({ opened: [] });
+    expect(await as('get_incident_trend', { ...periods, project })).toMatchObject(noProject);
+    expect(await as('get_server_load', { project, hours: 1 })).toMatchObject(noProject);
     for (const name of ['list_incidents', 'get_project', 'get_inventory', 'list_vulnerabilities']) {
       expect(await as(name, { project })).toMatchObject(noProject);
     }
