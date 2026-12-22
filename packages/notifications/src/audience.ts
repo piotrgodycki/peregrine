@@ -6,8 +6,8 @@ export interface Recipient {
   email: string;
   /** Slack member ID, for @mentions. */
   slackUserId?: string;
-  /** Microsoft Entra user principal name, for @mentions in Teams. */
-  teamsUpn?: string;
+  /** Discord user ID, for @mentions. */
+  discordUserId?: string;
 }
 
 /** Who is told about an incident: owners by role, and addresses copied for the project. */
@@ -36,7 +36,7 @@ export function audienceFor(config: LoadedConfig, projectId: string, ruleId: str
       name: person.name,
       email: person.email,
       ...(person.slack ? { slackUserId: person.slack.userId } : {}),
-      ...(person.teams ? { teamsUpn: person.teams.upn } : {}),
+      ...(person.discord ? { discordUserId: person.discord.userId } : {}),
     }));
   const addresses = new Set(to.map((r) => r.email.toLowerCase()));
   const cc = (project.project.notifications.email?.cc ?? []).filter(

@@ -40,7 +40,7 @@ const RESOLUTION: Record<string, string> = {
 const EMAIL_SIGNATURE =
   'Peregrine. You get this as an owner of the project in a role the rule notifies.';
 
-/** Plain text that reads well in any mail client and, later, in a Teams card. */
+/** Plain text that reads well in any mail client and in a chat code block. */
 export function renderIncidentMessage(
   kind: NotificationKind,
   incident: IncidentSnapshot,

@@ -6,7 +6,6 @@ import {
   type OutgoingMessage,
   PermanentDeliveryError,
   renderIncidentMessage,
-  teamsRecipient,
 } from '@peregrine/notifications';
 import { durationSeconds } from '@peregrine/schema';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
@@ -22,14 +21,14 @@ export type NotificationStatus = 'pending' | 'sent' | 'failed';
 export const RETRY_DELAYS_SECONDS = [60, 300, 1800, 7200, 21_600] as const;
 
 /**
- * Chat channels of the project: its Slack and Teams webhooks, named `slack:<project>` and
- * `teams:<project>` since each project has its own.
+ * Chat channels of the project: its Slack and Discord webhooks, named `slack:<project>`
+ * and `discord:<project>` since each project has its own.
  */
 export function chatChannelsFor(config: LoadedConfig, projectId: string): string[] {
   const project = config.projects.find((p) => p.id === projectId);
   return [
     ...(project?.project.notifications.slack ? [`slack:${projectId}`] : []),
-    ...(project?.project.notifications.teams ? [`teams:${projectId}`] : []),
+    ...(project?.project.notifications.discord ? [`discord:${projectId}`] : []),
   ];
 }
 
@@ -56,11 +55,9 @@ function addressesFor(channel: string, audience: Audience): { to: string[]; cc: 
       cc: [],
     };
   }
-  if (channel.startsWith('teams:')) {
+  if (channel.startsWith('discord:')) {
     return {
-      to: audience.to.map((r) =>
-        teamsRecipient({ name: r.name, ...(r.teamsUpn ? { upn: r.teamsUpn } : {}) }),
-      ),
+      to: audience.to.map((r) => (r.discordUserId ? `<@${r.discordUserId}>` : r.name)),
       cc: [],
     };
   }

@@ -18,8 +18,8 @@ owners:
   devops: [tomasz]
 
 notifications:
-  teams:
-    webhook: ${secret:TEAMS_WEBHOOK_SHOP}
+  discord:
+    webhook: ${secret:DISCORD_WEBHOOK_SHOP}
   slack:
     webhook: ${secret:SLACK_WEBHOOK_SHOP}
 

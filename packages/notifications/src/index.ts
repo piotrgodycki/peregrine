@@ -19,11 +19,3 @@ export {
   type SlackChannelOptions,
   slackPayload,
 } from './slack.js';
-export {
-  createTeamsChannel,
-  parseTeamsRecipient,
-  type TeamsChannelOptions,
-  type TeamsMention,
-  teamsPayload,
-  teamsRecipient,
-} from './teams.js';

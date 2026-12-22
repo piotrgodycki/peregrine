@@ -211,7 +211,7 @@ const QUEUE_WITHIN_DAYS = 3;
 
 /**
  * Puts last month's report in the notification outbox, once per channel: by email to
- * `reports.recipients` and to the `reports.teams` channel. Several workers may try; the
+ * `reports.recipients` and to the `reports.discord` channel. Several workers may try; the
  * database keeps one per channel. Returns the month queued, or undefined when there was
  * nothing to do.
  */
@@ -227,7 +227,7 @@ export async function queueMonthlyReport(
     const emails = config.people.people.filter((p) => ids.includes(p.id)).map((p) => p.email);
     targets.push({ channel: 'email', recipients: emails });
   }
-  if (reports?.teams) targets.push({ channel: 'teams:reports', recipients: [] });
+  if (reports?.discord) targets.push({ channel: 'discord:reports', recipients: [] });
   if (targets.length === 0 || now.getUTCDate() > QUEUE_WITHIN_DAYS) return undefined;
 
   const month = previousMonth(now);

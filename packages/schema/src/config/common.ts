@@ -10,7 +10,7 @@ export const SECRET_REF_PATTERN = /^\$\{secret:([A-Z][A-Z0-9_]*)\}$/;
 
 /**
  * A reference to a secret kept outside the repository, such as
- * `${secret:TEAMS_WEBHOOK_SHOP}`. The value is resolved from the runtime
+ * `${secret:SLACK_WEBHOOK_SHOP}`. The value is resolved from the runtime
  * environment, so configuration repositories never contain credentials.
  */
 export const secretRef = z

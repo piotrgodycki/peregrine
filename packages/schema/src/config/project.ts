@@ -69,9 +69,10 @@ export const projectFile = z
     notifications: z
       .strictObject({
         email: z.strictObject({ cc: z.array(z.email()).default([]) }).optional(),
-        teams: z.strictObject({ webhook: secretRef }).optional(),
         /** A Slack incoming webhook; it posts to the channel chosen when it was created. */
         slack: z.strictObject({ webhook: secretRef }).optional(),
+        /** A Discord channel webhook (Channel settings → Integrations → Webhooks). */
+        discord: z.strictObject({ webhook: secretRef }).optional(),
       })
       .default({}),
     jira: jiraMapping.optional(),

@@ -59,10 +59,10 @@ describe('loadConfig', () => {
         'SMTP_PASSWORD',
         'JIRA_API_TOKEN',
         'JIRA_WEBHOOK_SECRET',
-        'TEAMS_WEBHOOK_SHOP',
+        'DISCORD_WEBHOOK_SHOP',
         'SLACK_WEBHOOK_SHOP',
-        'TEAMS_WEBHOOK_CORPORATE',
-        'TEAMS_WEBHOOK_REPORTS',
+        'DISCORD_WEBHOOK_CORPORATE',
+        'DISCORD_WEBHOOK_REPORTS',
         'GITHUB_MCP_TOKEN',
         'ANTHROPIC_API_KEY',
       ]),
@@ -203,8 +203,10 @@ describe('loadConfig', () => {
     });
   });
 
-  it('warns when a Teams owner has no UPN for @mentions', async () => {
-    await edit('people.yaml', (t) => t.replace('    teams:\n      upn: ola@example.com\n', ''));
+  it('warns when a Discord owner has no user ID for @mentions', async () => {
+    await edit('people.yaml', (t) =>
+      t.replace("    discord:\n      userId: '80351110224678914'\n", ''),
+    );
 
     const { config, issues } = await loadConfig(root);
 
@@ -313,9 +315,9 @@ describe('checkSecrets', () => {
     );
 
     expect(issues.map((i) => i.message)).toEqual([
-      'secret TEAMS_WEBHOOK_REPORTS is not set',
-      'secret TEAMS_WEBHOOK_CORPORATE is not set',
-      'secret TEAMS_WEBHOOK_SHOP is not set',
+      'secret DISCORD_WEBHOOK_REPORTS is not set',
+      'secret DISCORD_WEBHOOK_CORPORATE is not set',
+      'secret DISCORD_WEBHOOK_SHOP is not set',
       'secret SLACK_WEBHOOK_SHOP is not set',
     ]);
   });

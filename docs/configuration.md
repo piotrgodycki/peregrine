@@ -35,10 +35,10 @@ Configuration never contains credentials. Fields that need one take a reference:
 
 ```yaml
 notifications:
-  teams:
-    webhook: ${secret:TEAMS_WEBHOOK_SHOP}
   slack:
     webhook: ${secret:SLACK_WEBHOOK_SHOP}
+  discord:
+    webhook: ${secret:DISCORD_WEBHOOK_SHOP}
 ```
 
 Peregrine resolves `${secret:NAME}` from its environment at runtime, so the values live in
@@ -134,7 +134,7 @@ Options:
 | Option               | Effect                                                           |
 | -------------------- | ---------------------------------------------------------------- |
 | `--secrets-from-env` | Also fail when a referenced secret is not set in the environment |
-| `--strict`           | Fail on warnings too, e.g. an owner without a Teams UPN          |
+| `--strict`           | Fail on warnings too, e.g. an owner without a Slack member ID    |
 | `--json`             | Print the result as JSON                                         |
 
 ## Deploying
