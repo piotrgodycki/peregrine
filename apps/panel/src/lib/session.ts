@@ -1,4 +1,4 @@
-import { findPersonByToken } from '@peregrine/db';
+import { findPersonByToken, type ProjectAccess, projectAccess } from '@peregrine/db';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { database } from './db';
@@ -29,6 +29,12 @@ export async function requireSession(): Promise<Session> {
   const session = await currentSession();
   if (!session) redirect('/sign-in');
   return session;
+}
+
+/** The signed-in person's projects; everything a page shows must be limited to them. */
+export async function requireAccess(): Promise<ProjectAccess> {
+  const { personId } = await requireSession();
+  return projectAccess(database(), personId);
 }
 
 /** Secure cookies need HTTPS; PANEL_COOKIE_SECURE=false allows plain HTTP on a trusted network. */

@@ -42,7 +42,10 @@ It changes nothing: it cannot acknowledge incidents, write to Jira or send messa
 
 ## Who sees what
 
-- Everyone who can sign in to the panel can ask about every project, as in the panel itself.
+- A person can ask about the projects they see in the panel: those they own or view, or all
+  with `access: all` (see [configuration.md](configuration.md#who-sees-a-project)). Every
+  question checks this again. Earlier conversations stay with their person, also after they
+  lose access to a project the answers mention.
 - Projects with `ai.enabled: false` are left out: their data does not reach the AI provider.
 - The panel shows a conversation only to its person. It is stored in Peregrine's database,
   where an administrator can read it.

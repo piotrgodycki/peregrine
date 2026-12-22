@@ -4,6 +4,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AiProvider, ChatRequest } from '@peregrine/ai';
 import type { LoadedConfig } from '@peregrine/config';
 import { createPersonToken, MIGRATIONS_FOLDER, schema } from '@peregrine/db';
+import { eq } from 'drizzle-orm';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -118,6 +119,29 @@ describe('panel chat', () => {
     expect(status).toMatchObject({ available: true });
     expect(status.projects.map((p) => p.id)).toEqual(['corporate-site', 'shop-frontend']);
     expect((await ask(anna, { text: 'Hi', project: 'company-blog' })).status).toBe(400);
+  });
+
+  it('offers and answers about the projects of the person only', async () => {
+    await db
+      .delete(schema.projectViewers)
+      .where(eq(schema.projectViewers.projectId, 'corporate-site'));
+    try {
+      const status = (await (await call(anna, '')).json()) as { projects: { id: string }[] };
+      expect(status.projects.map((p) => p.id)).toEqual(['shop-frontend']);
+      expect((await ask(anna, { text: 'Hi', project: 'corporate-site' })).status).toBe(400);
+
+      let listed: string | undefined;
+      reply = async ({ tools }) => {
+        listed = await tools.find((t) => t.name === 'list_projects')?.run({});
+      };
+      await (await ask(anna, { text: 'Which projects?' })).text();
+      expect(listed).toContain('shop-frontend');
+      expect(listed).not.toContain('corporate-site');
+    } finally {
+      await db
+        .insert(schema.projectViewers)
+        .values({ projectId: 'corporate-site', personId: 'anna' });
+    }
   });
 
   it('answers with read-only tools and stores the conversation', async () => {

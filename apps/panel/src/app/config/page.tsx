@@ -2,13 +2,13 @@ import { listConfigDeployments } from '@peregrine/db';
 import type { Metadata } from 'next';
 import { database } from '../../lib/db';
 import { formatTime, shortCommit, timeAgo } from '../../lib/format';
-import { requireSession } from '../../lib/session';
+import { requireAccess } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Configuration' };
 
 export default async function ConfigPage() {
-  await requireSession();
-  const deployments = await listConfigDeployments(database(), { limit: 50 });
+  const access = await requireAccess();
+  const deployments = await listConfigDeployments(database(), { limit: 50, access });
   const [current] = deployments;
 
   return (

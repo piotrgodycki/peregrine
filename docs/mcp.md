@@ -33,6 +33,10 @@ peregrine person token list
 peregrine person token revoke pgp_AbCdEfGh
 ```
 
+Every tool is limited to the projects the person owns or views, or all of them with
+`access: all` (see [configuration.md](configuration.md#who-sees-a-project)). Any other
+project or incident is answered as if it did not exist.
+
 A token stops working when it is revoked or when its person is removed from
 `people.yaml`. Acknowledging an incident records the token's person.
 

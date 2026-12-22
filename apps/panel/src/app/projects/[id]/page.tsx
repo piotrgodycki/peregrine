@@ -11,7 +11,7 @@ import { notFound } from 'next/navigation';
 import { IncidentTable } from '../../../components/incident-table';
 import { database } from '../../../lib/db';
 import { formatTime, ownersByRole, timeAgo } from '../../../lib/format';
-import { requireSession } from '../../../lib/session';
+import { requireAccess } from '../../../lib/session';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -22,8 +22,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProjectPage({ params }: Props) {
-  await requireSession();
+  const { projectIds } = await requireAccess();
   const { id } = await params;
+  if (!projectIds.includes(id)) notFound();
   const db = database();
   const [project] = await listProjectSummaries(db, { projectId: id });
   if (!project) notFound();

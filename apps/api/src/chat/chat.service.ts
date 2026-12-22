@@ -29,6 +29,7 @@ import {
   deleteOldConversations,
   type Executor,
   monthlyChatSpendUsd,
+  projectAccess,
 } from '@peregrine/db';
 import { createPeregrineMcpServer } from '../mcp/peregrine-mcp.js';
 import { secretValues } from '../runtime/secrets.js';
@@ -73,8 +74,8 @@ const HISTORY_CHARACTERS = 100_000;
 
 /**
  * Answers questions in the panel's chat with the read-only tools of Peregrine's own MCP
- * server. Projects with `ai.enabled: false` are left out, as their data must not reach
- * the AI provider.
+ * server, limited to the projects the person sees. Projects with `ai.enabled: false` are
+ * left out, as their data must not reach the AI provider.
  */
 @Injectable()
 export class ChatService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -111,9 +112,11 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
     return this.config.peregrine.ai?.chat !== undefined && this.provider?.chat !== undefined;
   }
 
-  get projects(): { id: string; name: string }[] {
+  /** The projects a person can ask about. */
+  async projectsFor(personId: string): Promise<{ id: string; name: string }[]> {
+    const { projectIds } = await projectAccess(this.db, personId);
     return this.config.projects
-      .filter((p) => p.project.ai.enabled)
+      .filter((p) => p.project.ai.enabled && projectIds.includes(p.id))
       .map((p) => ({ id: p.id, name: p.project.name }));
   }
 
@@ -143,7 +146,8 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
     if (!settings || !provider?.chat) {
       throw new ChatUnavailable(404, 'chat_off', 'The chat is not set up on this installation.');
     }
-    const project = this.projects.find((p) => p.id === question.project);
+    const projects = await this.projectsFor(person.personId);
+    const project = projects.find((p) => p.id === question.project);
     if (question.project && !project) {
       throw new ChatUnavailable(400, 'unknown_project', 'The chat has no such project.');
     }
@@ -176,7 +180,10 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
 
       const used: ChatToolUse[] = [];
       let text = '';
-      const toolset = await this.connectTools(person);
+      const toolset = await this.connectTools(
+        person,
+        projects.map((p) => p.id),
+      );
       let outcome: ChatOutcome;
       try {
         outcome = await provider.chat({
@@ -241,13 +248,13 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   /** Peregrine's own MCP tools, without the ones that change anything. */
-  private async connectTools(person: Person) {
+  private async connectTools(person: Person, projectIds: string[]) {
     const server = createPeregrineMcpServer({
       db: this.db,
       config: this.config,
       person,
       mask: this.mask,
-      projectIds: this.projects.map((p) => p.id),
+      projectIds,
       version: '0.1.0',
     });
     const client = new Client({ name: 'peregrine-chat', version: '0.1.0' });

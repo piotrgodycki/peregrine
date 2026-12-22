@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { database } from '../../../lib/db';
 import { formatTime, formatUsd, parseId, timeAgo } from '../../../lib/format';
-import { requireSession } from '../../../lib/session';
+import { requireAccess } from '../../../lib/session';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -25,16 +25,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function IncidentPage({ params }: Props) {
-  await requireSession();
+  const { projectIds } = await requireAccess();
   const id = parseId((await params).id);
   if (id === undefined) notFound();
   const db = database();
-  const [found, jira, ai] = await Promise.all([
-    getIncident(db, id),
-    getJiraIssue(db, id),
-    getLatestAnalysis(db, id),
-  ]);
-  if (!found) notFound();
+  const found = await getIncident(db, id);
+  if (!found || !projectIds.includes(found.incident.projectId)) notFound();
+  const [jira, ai] = await Promise.all([getJiraIssue(db, id), getLatestAnalysis(db, id)]);
   const { incident, timeline } = found;
   const result = ai?.analysis.status === 'done' ? (ai.analysis.analysis as StoredAnalysis) : null;
 

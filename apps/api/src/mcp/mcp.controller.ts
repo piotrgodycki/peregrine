@@ -1,7 +1,7 @@
 import { All, Controller, Inject, Logger, Req, Res } from '@nestjs/common';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { LoadedConfig } from '@peregrine/config';
-import { type Executor, verifyPersonToken } from '@peregrine/db';
+import { type Executor, projectAccess, verifyPersonToken } from '@peregrine/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DATABASE, PEREGRINE_CONFIG } from '../runtime/tokens.js';
 import { secretValues } from '../runtime/secrets.js';
@@ -50,6 +50,7 @@ export class McpController {
       db: this.db,
       config: this.config,
       person,
+      projectIds: (await projectAccess(this.db, person.personId)).projectIds,
       mask: {
         secrets: secretValues(
           this.config.secrets.map((s) => s.name),

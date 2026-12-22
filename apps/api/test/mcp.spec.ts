@@ -36,6 +36,8 @@ describe('Peregrine MCP server', () => {
   let db: PgliteDatabase<typeof schema>;
   let url: URL;
   let mcp: Client;
+  /** A session of ola, who loses access to shop-frontend in this suite. */
+  let outsider: Client;
 
   beforeAll(async () => {
     process.env.SMTP_PASSWORD = SMTP_PASSWORD;
@@ -52,6 +54,8 @@ describe('Peregrine MCP server', () => {
     db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     const config = await loadValidConfig(env.CONFIG_DIR, silent);
+    // Ola then sees only the projects she owns: company-blog and corporate-site.
+    for (const p of config.people.people) p.access = 'assigned';
     await syncConfig(db, config, undefined, silent);
     const osv: OsvClient = {
       queryBatch: (queries) => Promise.resolve(queries.map(() => [])),
@@ -75,17 +79,13 @@ describe('Peregrine MCP server', () => {
       },
     });
 
-    const person = await createPersonToken(db, 'tomasz');
-    mcp = new Client({ name: 'test', version: '1.0.0' });
-    await mcp.connect(
-      new StreamableHTTPClientTransport(url, {
-        requestInit: { headers: { authorization: `Bearer ${person.token}` } },
-      }),
-    );
+    mcp = await connectAs('tomasz');
+    outsider = await connectAs('ola');
   });
 
   afterAll(async () => {
     await mcp.close();
+    await outsider.close();
     await app.close();
     for (const name of ['ai', 'jira', 'notifications', 'vulnerabilities']) {
       const queue = new Queue(name, { connection: { url: REDIS_URL }, prefix });
@@ -113,8 +113,19 @@ describe('Peregrine MCP server', () => {
     expect(response.statusCode).toBe(202);
   }
 
-  async function call(name: string, args: Record<string, unknown> = {}) {
-    const result = (await mcp.callTool({ name, arguments: args })) as ToolResult;
+  async function connectAs(personId: string) {
+    const person = await createPersonToken(db, personId);
+    const session = new Client({ name: 'test', version: '1.0.0' });
+    await session.connect(
+      new StreamableHTTPClientTransport(url, {
+        requestInit: { headers: { authorization: `Bearer ${person.token}` } },
+      }),
+    );
+    return session;
+  }
+
+  async function call(name: string, args: Record<string, unknown> = {}, session = mcp) {
+    const result = (await session.callTool({ name, arguments: args })) as ToolResult;
     const text = result.content.map((c) => c.text ?? '').join('');
     return { isError: result.isError === true, text, json: () => JSON.parse(text) as unknown };
   }
@@ -193,6 +204,42 @@ describe('Peregrine MCP server', () => {
     expect(inventory.components.length).toBeGreaterThan(0);
 
     expect(await call('get_project', { project: 'nope' })).toMatchObject({ isError: true });
+  });
+
+  it('keeps every tool to the projects of the person', async () => {
+    const as = (name: string, args = {}) => call(name, args, outsider);
+    const [incident] = (await call('list_incidents')).json() as { id: number }[];
+    const id = incident?.id;
+    const component = (
+      (await call('get_inventory', { project: 'shop-frontend' })).json() as {
+        components: { name: string }[];
+      }
+    ).components[0]?.name;
+    expect((await call('find_component', { name: component })).json()).not.toMatchObject({
+      total: 0,
+    });
+
+    const projects = (await as('list_projects')).json() as { id: string }[];
+    expect(projects.map((p) => p.id)).toEqual(['company-blog', 'corporate-site']);
+    expect((await as('list_incidents', { status: 'all' })).json()).toEqual([]);
+    expect((await as('list_vulnerabilities')).json()).toMatchObject({ total: 0 });
+    expect((await as('find_component', { name: component })).json()).toMatchObject({ total: 0 });
+
+    // As if they did not exist, so the answer does not reveal that they do.
+    const noIncident = { isError: true, text: `There is no incident ${String(id)}.` };
+    expect(await as('get_incident', { id })).toMatchObject(noIncident);
+    expect(await as('acknowledge_incident', { id })).toMatchObject(noIncident);
+    const project = 'shop-frontend';
+    const noProject = {
+      isError: true,
+      text: 'There is no project "shop-frontend". Projects: company-blog, corporate-site.',
+    };
+    for (const name of ['list_incidents', 'get_project', 'get_inventory', 'list_vulnerabilities']) {
+      expect(await as(name, { project })).toMatchObject(noProject);
+    }
+    expect(await as('get_skill', { project, name: 'debug-nextjs-errors' })).toMatchObject(
+      noProject,
+    );
   });
 
   it('acknowledges an incident as the person of the token', async () => {

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { IncidentTable } from '../../components/incident-table';
 import { database } from '../../lib/db';
 import { parseStatuses } from '../../lib/format';
-import { requireSession } from '../../lib/session';
+import { requireAccess } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Incidents' };
 
@@ -19,18 +19,19 @@ export default async function IncidentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const { projectIds } = await requireAccess();
   const query = await searchParams;
   const status = typeof query.status === 'string' ? query.status : 'unresolved';
   const project = typeof query.project === 'string' ? query.project : undefined;
   const db = database();
   const [incidents, projects] = await Promise.all([
     listIncidents(db, {
+      projectIds,
       statuses: parseStatuses(status),
       ...(project ? { projectId: project } : {}),
       limit: 200,
     }),
-    listProjectSummaries(db),
+    listProjectSummaries(db, { projectIds }),
   ]);
 
   const href = (next: { status?: string; project?: string | undefined }) => {
