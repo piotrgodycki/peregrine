@@ -10,6 +10,7 @@ import {
   getIncident,
   getJiraIssue,
   getLatestAnalysis,
+  incidentTrend,
   IncidentError,
   type IncidentStatus,
   listFindings,
@@ -18,6 +19,7 @@ import {
   listProjectSummaries,
   listServers,
   logsAroundIncident,
+  serverLoad,
 } from '@peregrine/db';
 import { z } from 'zod';
 
@@ -31,6 +33,12 @@ export interface McpContext {
   projectIds: string[];
   version: string;
 }
+
+const timeZone = z
+  .string()
+  .refine(isTimeZone, 'is not a time zone')
+  .optional()
+  .describe('IANA name, such as Europe/Warsaw; default: UTC');
 
 const STATUSES = ['open', 'acknowledged', 'resolved'] as const;
 
@@ -159,6 +167,80 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
             }
           : null,
         logs: groupLogs(readings),
+      });
+    },
+  );
+
+  server.registerTool(
+    'get_incident_trend',
+    {
+      title: 'Incidents over time',
+      description:
+        'How many incidents were opened in each day, week or month, by severity or project, and how many were resolved. Use it instead of counting incidents from list_incidents.',
+      inputSchema: {
+        project: z.string().optional().describe('only this project id'),
+        period: z.enum(['day', 'week', 'month']).describe('weeks begin on Monday'),
+        last: z
+          .number()
+          .int()
+          .min(1)
+          .max(60)
+          .describe('how many periods, ending with the current one, which is not over yet'),
+        groupBy: z.enum(['severity', 'project']).optional().describe('default: severity'),
+        timeZone,
+      },
+      annotations: readOnly,
+    },
+    async ({ project, period, last, groupBy, timeZone: zone }) => {
+      if (project && !projectOf(project)) return unknownProject(project);
+      return result(
+        await incidentTrend(db, {
+          projectIds: project ? [project] : scope,
+          period,
+          last,
+          groupBy: groupBy ?? 'severity',
+          timeZone: zone ?? 'UTC',
+        }),
+      );
+    },
+  );
+
+  server.registerTool(
+    'get_server_load',
+    {
+      title: 'Server load over time',
+      description:
+        "CPU and memory use (averages) and the fullest disk (highest value) of a project's servers over the last hours, in percent, at even intervals. An interval without readings is missing.",
+      inputSchema: {
+        project: z.string(),
+        server: z.string().optional().describe('only this server id'),
+        hours: z.number().int().min(1).max(744).describe('24 for a day, 168 for a week'),
+        timeZone,
+      },
+      annotations: readOnly,
+    },
+    async ({ project, server: serverId, hours, timeZone: zone }) => {
+      if (!projectOf(project)) return unknownProject(project);
+      const load = await serverLoad(db, {
+        projectId: project,
+        ...(serverId ? { serverId } : {}),
+        hours,
+      });
+      // `2026-12-22 14:30`
+      const time = new Intl.DateTimeFormat('sv-SE', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: zone ?? 'UTC',
+      });
+      return result({
+        intervalMinutes: load.intervalMinutes,
+        servers: load.servers.map(({ serverId: id, points }) => ({
+          server: id,
+          at: points.map((p) => time.format(p.at)),
+          cpuPercent: points.map((p) => p.cpuPercent),
+          memoryPercent: points.map((p) => p.memoryPercent),
+          fullestDiskPercent: points.map((p) => p.diskPercent),
+        })),
       });
     },
   );
@@ -366,4 +448,13 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
   );
 
   return server;
+}
+
+export function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
 }

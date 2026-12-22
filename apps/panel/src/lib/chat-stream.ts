@@ -1,8 +1,8 @@
-import type { ChatAnswerStatus, ChatConversation } from './chat-api';
+import type { ChatAnswerStatus, ChatConversation, ChatFile } from './chat-api';
 
 /** What the central service sends while it writes an answer. */
 export type ChatEvent =
-  | { type: 'start'; conversation: ChatConversation; questionId: number }
+  | { type: 'start'; conversation: ChatConversation; questionId: number; files: ChatFile[] }
   | { type: 'tool'; tool: string }
   | { type: 'text'; text: string }
   | { type: 'end'; status: ChatAnswerStatus; messageId: number | null };

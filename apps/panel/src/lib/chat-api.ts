@@ -15,11 +15,21 @@ export interface ChatConversation {
 
 export type ChatAnswerStatus = 'done' | 'stopped' | 'length' | 'budget' | 'refusal' | 'failed';
 
+export interface ChatFile {
+  id: string;
+  name: string;
+  kind: 'image' | 'pdf' | 'text';
+  /** Bytes. */
+  size: number;
+}
+
 export interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
   text: string;
   status: ChatAnswerStatus;
+  /** Attached to a question. */
+  files: ChatFile[];
 }
 
 export interface ChatStatus {
@@ -28,14 +38,20 @@ export interface ChatStatus {
 }
 
 /** Sends a request to the chat of the central service as the signed-in person. */
-export async function chatRequest(path: string, init: RequestInit = {}): Promise<Response> {
+export async function chatRequest(
+  path: string,
+  { contentType, ...init }: RequestInit & { contentType?: string } = {},
+): Promise<Response> {
   const base = process.env.PEREGRINE_API_URL;
   if (!base) throw new Error('Set PEREGRINE_API_URL for the chat.');
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   return fetch(new URL(`/v1/chat${path}`, base), {
     ...init,
     cache: 'no-store',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: {
+      'content-type': contentType ?? 'application/json',
+      authorization: `Bearer ${token}`,
+    },
   });
 }
 

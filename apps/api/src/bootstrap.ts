@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
+import { MAX_FILE_BYTES } from './chat/chat-files.js';
 import type { Runtime } from './runtime/prepare.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'log', 'debug', 'verbose'] as const;
@@ -18,6 +19,8 @@ export async function createApp(env: Env, runtime: Runtime): Promise<NestFastify
     // Jira webhooks are verified against the exact bytes Jira signed.
     { logger: logLevels(env), rawBody: true },
   );
+  // Files attached in the chat; the handler gets their bytes.
+  app.useBodyParser('application/octet-stream', { bodyLimit: MAX_FILE_BYTES });
   app.enableShutdownHooks();
   return app;
 }

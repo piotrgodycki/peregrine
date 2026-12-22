@@ -213,6 +213,64 @@ describe('panel chat', () => {
     expect((await call(anna, path)).status).toBe(404);
   });
 
+  const upload = (token: string, name: string, body: string | Buffer) =>
+    fetch(`${base}/v1/chat/files?name=${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
+      body: new Uint8Array(Buffer.from(body)),
+    });
+  const uploaded = async (response: Response) => {
+    expect(response.status).toBe(201);
+    return (await response.json()) as { id: string; name: string; kind: string };
+  };
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+  it('answers about attached files, with text masked', async () => {
+    const log = await uploaded(await upload(anna, 'błąd.log', `failed with ${SECRET}`));
+    const image = await uploaded(await upload(anna, 'screen.txt', PNG));
+    expect([log.kind, image.kind]).toEqual(['text', 'image']);
+
+    const files = [log.id, image.id];
+    expect((await ask(tomasz, { text: 'Mine?', files })).status).toBe(400);
+    const first = started(await eventsOf(await ask(anna, { text: 'What failed?', files })));
+    expect(first.files.map((f) => f.name).sort()).toEqual(['błąd.log', 'screen.txt']);
+    const sent = requests[0]?.messages[0]?.files ?? [];
+    expect(sent.find((f) => f.kind === 'text')?.data.toString()).toBe(
+      'failed with [secret:JIRA_API_TOKEN]',
+    );
+    expect(sent.find((f) => f.kind === 'image')).toMatchObject({ mediaType: 'image/png' });
+
+    // They stay with the conversation.
+    const conversationId = first.conversation.id;
+    await (await ask(anna, { text: 'And now?', conversationId })).text();
+    expect(requests[1]?.messages.map((m) => m.files?.length)).toEqual([2, undefined, undefined]);
+
+    const opened = await call(anna, `/files/${image.id}`);
+    expect(opened.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await opened.arrayBuffer())).toEqual(PNG);
+    const text = await call(anna, `/files/${log.id}`);
+    expect(text.headers.get('content-disposition')).toBe(
+      "attachment; filename*=UTF-8''b%C5%82%C4%85d.log",
+    );
+    expect((await call(tomasz, `/files/${log.id}`)).status).toBe(404);
+  });
+
+  it('refuses files it cannot read', async () => {
+    const code = async (name: string, body: string | Buffer) => {
+      const response = await upload(anna, name, body);
+      return [response.status, ((await response.json()) as { error?: string }).error];
+    };
+    expect(await code('a.docx', Buffer.from('504b03040000', 'hex'))).toEqual([415, 'file_type']);
+    expect(await code('a.txt', Buffer.from('b3f3b3', 'hex'))).toEqual([415, 'file_type']);
+    expect(await code('a.pdf', '%PDF-1.7 trailer << /Encrypt 5 0 R >>')).toEqual([
+      415,
+      'pdf_locked',
+    ]);
+    expect(await code('a.txt', 'x'.repeat(200_001))).toEqual([415, 'text_too_long']);
+    expect((await upload(anna, 'a.txt', Buffer.alloc(5 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await upload('pgp_wrong', 'a.txt', 'x')).status).toBe(401);
+  });
+
   it('keeps what was written when the person stops the answer', async () => {
     reply = async ({ onText, signal }) => {
       onText('Half');

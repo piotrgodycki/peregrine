@@ -43,9 +43,19 @@ export interface AnalysisOutcome {
   detail?: string;
 }
 
+/** A file attached to a question. */
+export interface ChatAttachment {
+  name: string;
+  kind: 'image' | 'pdf' | 'text';
+  /** Of an image: PNG, JPEG, GIF or WebP. */
+  mediaType: string;
+  data: Buffer;
+}
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;
+  files?: ChatAttachment[];
 }
 
 export interface ChatRequest {
@@ -55,7 +65,10 @@ export interface ChatRequest {
   messages: ChatTurn[];
   tools: AiTool[];
   effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-  /** The answer stops when its cost reaches this many US dollars. */
+  /**
+   * The answer stops when its cost reaches this many US dollars. A conversation with
+   * attachments that would cost as much to read is not sent at all.
+   */
   maxCostUsd: number;
   /** Stops the answer, for example when the person closes the page. */
   signal: AbortSignal;

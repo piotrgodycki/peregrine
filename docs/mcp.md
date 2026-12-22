@@ -11,6 +11,8 @@ fix them with the same context and tools the AI analysis used: the project's
 | `list_projects`        | Projects with their owners' names, reporting servers and open incidents by severity                    |
 | `list_incidents`       | Incidents by project and status, most severe and most recent first (default: open and acknowledged)    |
 | `get_incident`         | One incident with details, timeline, Jira issue, newest AI analysis and the log groups from before it  |
+| `get_incident_trend`   | Incidents opened by severity or project, and resolved, per day, week or month                          |
+| `get_server_load`      | CPU, memory and fullest disk of a project's servers over the last hours, up to a month                 |
 | `get_project`          | Description, stack, servers, owners by role, MCP servers, skills and `context.md` of a project         |
 | `get_skill`            | The full `SKILL.md` of one of the project's skills                                                     |
 | `get_inventory`        | Each server's agent status, its components with versions, and open vulnerability findings              |

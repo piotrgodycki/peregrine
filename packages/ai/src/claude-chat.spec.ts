@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createClaudeProvider } from './claude.js';
-import type { AiTool, ChatRequest } from './provider.js';
+import type { AiTool, ChatAttachment, ChatRequest } from './provider.js';
 
 type Block =
   | { type: 'text'; text: string }
@@ -57,10 +57,11 @@ function events(reply: Reply): string[] {
   return list.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
 }
 
-function fakeClaude(replies: Reply[]) {
+function fakeClaude(replies: Reply[], tokens: number) {
   const bodies: Record<string, unknown>[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init);
+    if (request.url.includes('/count_tokens')) return Response.json({ input_tokens: tokens });
     bodies.push((await request.json()) as Record<string, unknown>);
     const reply = replies[bodies.length - 1];
     if (!reply) {
@@ -84,8 +85,8 @@ function fakeClaude(replies: Reply[]) {
   return { bodies, fetch };
 }
 
-async function chat(replies: Reply[], overrides: Partial<ChatRequest> = {}) {
-  const claude = fakeClaude(replies);
+async function chat(replies: Reply[], overrides: Partial<ChatRequest> = {}, tokens = 1_000) {
+  const claude = fakeClaude(replies, tokens);
   const calls: Record<string, unknown>[] = [];
   const tool: AiTool = {
     name: 'list_incidents',
@@ -150,6 +151,42 @@ describe('Claude chat', () => {
       fallbacks: 'default',
     });
     expect(bodies[0]).not.toHaveProperty('thread');
+  });
+
+  const files: ChatAttachment[] = [
+    { name: 'error.png', kind: 'image', mediaType: 'image/png', data: Buffer.from('png') },
+    { name: 'spec.pdf', kind: 'pdf', mediaType: 'application/pdf', data: Buffer.from('pdf') },
+    { name: 'app.log', kind: 'text', mediaType: 'text/plain', data: Buffer.from('żółć') },
+  ];
+
+  it('sends attachments with their names before the question', async () => {
+    const { outcome, bodies } = await chat([say('I see.')], {
+      messages: [{ role: 'user', text: 'What is it?', files }],
+    });
+    expect(outcome?.stop).toBe('done');
+    expect(bodies[0]?.messages).toMatchObject([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Attached image: error.png' },
+          { type: 'image', source: { media_type: 'image/png', data: 'cG5n' } },
+          { type: 'document', title: 'spec.pdf', source: { type: 'base64', data: 'cGRm' } },
+          { type: 'document', title: 'app.log', source: { type: 'text', data: 'żółć' } },
+          { type: 'text', text: 'What is it?' },
+        ],
+      },
+    ]);
+  });
+
+  it('does not send attachments that would use up the cost limit', async () => {
+    // 250k tokens × $5/M (a cache write) is more than $1.
+    const { outcome, bodies } = await chat(
+      [say('Never sent.')],
+      { messages: [{ role: 'user', text: 'Summarise', files }] },
+      250_000,
+    );
+    expect(outcome).toMatchObject({ stop: 'budget', costUsd: 0 });
+    expect(bodies).toEqual([]);
   });
 
   it('stops at the cost limit without running the next tool', async () => {

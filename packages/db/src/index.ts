@@ -151,18 +151,33 @@ export {
 } from './panel.js';
 export {
   addAnswer,
+  addChatFile,
   addQuestion,
   type ChatAnswerStatus,
   type ChatConversation,
   ChatError,
+  type ChatFile,
+  type ChatFileContent,
+  ChatFileError,
+  type ChatFileKind,
   type ChatMessage,
   type ChatToolUse,
   deleteConversation,
   deleteOldConversations,
+  deleteUnaskedFiles,
   type FinishedAnswer,
+  getChatFiles,
   getConversation,
   listConversations,
   monthlyChatSpendUsd,
   type NewQuestion,
   renameConversation,
 } from './chat.js';
+export {
+  type IncidentTrend,
+  incidentTrend,
+  type IncidentTrendFilter,
+  type ServerLoad,
+  serverLoad,
+  type TrendPeriod,
+} from './trends.js';

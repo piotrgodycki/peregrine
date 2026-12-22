@@ -4,6 +4,8 @@ import { chatRequest } from '../../../../lib/chat-api';
 /** Only what the chat page needs; anything else never reaches the central service. */
 const ROUTES = [
   { method: 'POST', path: /^answers$/ },
+  { method: 'POST', path: /^files$/ },
+  { method: 'GET', path: /^files\/[0-9a-f-]{36}$/ },
   { method: 'PATCH', path: /^conversations\/[0-9a-f-]{36}$/ },
   { method: 'DELETE', path: /^conversations\/[0-9a-f-]{36}$/ },
 ];
@@ -20,17 +22,24 @@ async function forward(
   if ((request.headers.get('sec-fetch-site') ?? 'same-origin') !== 'same-origin') {
     return Response.json({ error: 'cross_site' }, { status: 403 });
   }
+  const uploads = path === 'files';
+  const name = request.nextUrl.searchParams.get('name') ?? '';
   let upstream: Response;
   try {
-    upstream = await chatRequest(`/${path}`, {
+    upstream = await chatRequest(uploads ? `/files?name=${encodeURIComponent(name)}` : `/${path}`, {
       method: request.method,
-      body: (await request.text()) || '{}',
+      ...(request.method === 'GET'
+        ? {}
+        : uploads
+          ? { body: await request.arrayBuffer(), contentType: 'application/octet-stream' }
+          : { body: (await request.text()) || '{}' }),
       // Closing the page or pressing Stop ends the answer in the central service too.
       signal: request.signal,
     });
   } catch {
     return Response.json({ error: 'unreachable' }, { status: 502 });
   }
+  const disposition = upstream.headers.get('content-disposition');
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
@@ -38,8 +47,9 @@ async function forward(
       // Compression would hold the answer back until it is complete.
       'cache-control': 'no-store, no-transform',
       'x-accel-buffering': 'no',
+      ...(disposition ? { 'content-disposition': disposition } : {}),
     },
   });
 }
 
-export { forward as DELETE, forward as PATCH, forward as POST };
+export { forward as DELETE, forward as GET, forward as PATCH, forward as POST };

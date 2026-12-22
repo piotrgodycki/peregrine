@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  customType,
   doublePrecision,
   foreignKey,
   index,
@@ -618,6 +619,39 @@ export const chatMessages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [index('chat_messages_conversation_idx').on(t.conversationId, t.id)],
+);
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => Buffer.from(value),
+});
+
+/**
+ * Files attached to questions. Text is masked; images and PDFs are stored as they came.
+ * Without a message, a file was uploaded but its question has not been asked.
+ */
+export const chatFiles = pgTable(
+  'chat_files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => people.id),
+    messageId: integer('message_id').references(() => chatMessages.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** `image`, `pdf` or `text`. */
+    kind: text('kind').notNull(),
+    mediaType: text('media_type').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('chat_files_message_idx').on(t.messageId),
+    index('chat_files_unasked_idx')
+      .on(t.personId, t.createdAt)
+      .where(sql`${t.messageId} is null`),
+  ],
 );
 
 /** What each answer cost. Kept when its conversation is deleted, so the budget holds. */

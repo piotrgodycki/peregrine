@@ -2,10 +2,20 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import type { ChatAnswerStatus, ChatConversation, ChatMessage } from '../lib/chat-api';
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { MAX_FILES, uploadFile } from '../lib/attachments';
+import { withoutCharts } from '../lib/chart';
+import type { ChatAnswerStatus, ChatConversation, ChatFile, ChatMessage } from '../lib/chat-api';
 import { chatEvents } from '../lib/chat-stream';
 import { ChatAnswer } from './chat-answer';
+import { ChatFiles } from './chat-files';
 
 /** A message on the page; a question has no id until the central service stored it. */
 interface ShownMessage extends Omit<ChatMessage, 'id'> {
@@ -29,13 +39,15 @@ const ACTIVITY: Record<string, string> = {
   get_inventory: 'Checking what runs on the servers',
   list_vulnerabilities: 'Checking vulnerabilities',
   find_component: 'Looking for a component',
+  get_incident_trend: 'Counting incidents',
+  get_server_load: 'Reading the load of the servers',
 };
 
 const ENDINGS: Record<ChatAnswerStatus, string | undefined> = {
   done: undefined,
   stopped: 'Stopped.',
   length: 'The answer was too long and is cut here.',
-  budget: 'The answer reached its cost limit. Ask something narrower.',
+  budget: 'The answer reached its cost limit. Ask something narrower or attach less.',
   refusal: 'The AI model declined to answer this.',
   failed: 'The answer failed. Try again in a moment.',
 };
@@ -45,6 +57,7 @@ const FAILURES: Record<string, string> = {
   budget_spent: 'The chat has used up its budget for this month.',
   invalid_token: 'You are signed out. Sign in again.',
   not_found: 'This conversation was deleted.',
+  file_gone: 'An attachment is no longer there. Remove it and attach it again.',
 };
 
 export function Chat(props: ChatProps) {
@@ -53,12 +66,15 @@ export function Chat(props: ChatProps) {
   const [id, setId] = useState(props.initialId);
   const [messages, setMessages] = useState<ShownMessage[]>(props.initialMessages);
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<ChatFile[]>([]);
+  const [uploading, setUploading] = useState(0);
   const [editing, setEditing] = useState<number>();
   const [project, setProject] = useState('');
   const [activity, setActivity] = useState<string>();
   const [error, setError] = useState<string>();
   const running = useRef<AbortController>(undefined);
   const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const answering = activity !== undefined;
 
@@ -72,8 +88,41 @@ export function Chat(props: ChatProps) {
     }
   }, [messages, activity]);
 
-  async function ask(text: string, replaces?: number) {
-    if (answering || !text.trim()) return;
+  async function attach(chosen: File[]) {
+    if (chosen.length === 0) return;
+    setError(undefined);
+    const free = MAX_FILES - files.length - uploading;
+    if (chosen.length > free) setError(`A question can have ${MAX_FILES} files at most.`);
+    const taken = chosen.slice(0, Math.max(0, free));
+    setUploading((n) => n + taken.length);
+    for (const file of taken) {
+      try {
+        const stored = await uploadFile(file);
+        setFiles((all) => [...all, stored]);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  function onPaste(event: ClipboardEvent) {
+    const pasted = [...event.clipboardData.files];
+    // Text copied from a document can come with a picture of itself.
+    if (pasted.length === 0 || event.clipboardData.getData('text/plain')) return;
+    event.preventDefault();
+    void attach(pasted);
+  }
+
+  function onDrop(event: DragEvent) {
+    if (event.dataTransfer.files.length === 0) return;
+    event.preventDefault();
+    void attach([...event.dataTransfer.files]);
+  }
+
+  async function ask(text: string, attached: ChatFile[], replaces?: number) {
+    if (answering || uploading > 0 || !text.trim()) return;
     const controller = new AbortController();
     running.current = controller;
     const before = messages;
@@ -84,8 +133,12 @@ export function Chat(props: ChatProps) {
             0,
             messages.findIndex((m) => m.id === replaces),
           );
-    setMessages([...kept, { id: null, role: 'user', text: text.trim(), status: 'done' }]);
+    setMessages([
+      ...kept,
+      { id: null, role: 'user', text: text.trim(), status: 'done', files: attached },
+    ]);
     setDraft('');
+    setFiles([]);
     setEditing(undefined);
     setError(undefined);
     setActivity('Thinking');
@@ -97,7 +150,7 @@ export function Chat(props: ChatProps) {
     const current = () => running.current === controller;
     const show = (change: Partial<ShownMessage>) => {
       const next: ShownMessage = {
-        ...(answer ?? { id: null, role: 'assistant', text: '', status: 'done' }),
+        ...(answer ?? { id: null, role: 'assistant', text: '', status: 'done', files: [] }),
         ...change,
       };
       const first = answer === undefined;
@@ -115,6 +168,7 @@ export function Chat(props: ChatProps) {
           ...(id ? { conversationId: id } : {}),
           ...(replaces !== undefined ? { replaces } : {}),
           ...(project ? { project } : {}),
+          ...(attached.length ? { files: attached.map((f) => f.id) } : {}),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
       });
@@ -151,6 +205,8 @@ export function Chat(props: ChatProps) {
       } else {
         setMessages(before);
         setDraft(text);
+        setFiles(attached);
+        setEditing(replaces);
         setError(cause instanceof Error ? cause.message : String(cause));
       }
     } finally {
@@ -168,6 +224,7 @@ export function Chat(props: ChatProps) {
     setId(undefined);
     setMessages([]);
     setDraft('');
+    setFiles([]);
     setEditing(undefined);
     setError(undefined);
     router.push('/chat');
@@ -196,13 +253,14 @@ export function Chat(props: ChatProps) {
     if (message.id === null) return;
     setEditing(message.id);
     setDraft(message.text);
+    setFiles(message.files);
     input.current?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void ask(draft, editing);
+      void ask(draft, files, editing);
     }
   }
 
@@ -239,7 +297,7 @@ export function Chat(props: ChatProps) {
             </p>
             <div className="chat-suggestions">
               {props.suggestions.map((text) => (
-                <button key={text} type="button" onClick={() => void ask(text)}>
+                <button key={text} type="button" onClick={() => void ask(text, files)}>
                   {text}
                 </button>
               ))}
@@ -249,13 +307,23 @@ export function Chat(props: ChatProps) {
 
         {messages.map((message, index) => (
           <article key={index} className={`chat-message ${message.role}`}>
-            {message.role === 'user' ? <p>{message.text}</p> : <ChatAnswer text={message.text} />}
+            {message.role === 'user' ? (
+              <>
+                <ChatFiles files={message.files} />
+                <p>{message.text}</p>
+              </>
+            ) : (
+              <ChatAnswer
+                text={message.text}
+                writing={answering && index === messages.length - 1}
+              />
+            )}
             {message.role === 'assistant' && ENDINGS[message.status] && (
               <p className="muted">{ENDINGS[message.status]}</p>
             )}
             {!answering && (
               <div className="chat-actions">
-                {message.text && <CopyButton text={message.text} />}
+                {message.text && <CopyButton text={withoutCharts(message.text)} />}
                 {message.role === 'user' && message.id !== null && (
                   <button
                     type="button"
@@ -273,7 +341,13 @@ export function Chat(props: ChatProps) {
                     <button
                       type="button"
                       className="quiet"
-                      onClick={() => void ask(lastQuestion.text, lastQuestion.id ?? undefined)}
+                      onClick={() =>
+                        void ask(
+                          lastQuestion.text,
+                          lastQuestion.files,
+                          lastQuestion.id ?? undefined,
+                        )
+                      }
                     >
                       Try again
                     </button>
@@ -295,8 +369,12 @@ export function Chat(props: ChatProps) {
           className="chat-form"
           onSubmit={(event) => {
             event.preventDefault();
-            void ask(draft, editing);
+            void ask(draft, files, editing);
           }}
+          onDragOver={(event) => {
+            event.preventDefault();
+          }}
+          onDrop={onDrop}
         >
           {editing !== undefined && (
             <p className="muted small">
@@ -307,6 +385,7 @@ export function Chat(props: ChatProps) {
                 onClick={() => {
                   setEditing(undefined);
                   setDraft('');
+                  setFiles([]);
                 }}
               >
                 Cancel
@@ -324,8 +403,43 @@ export function Chat(props: ChatProps) {
               setDraft(event.target.value);
             }}
             onKeyDown={onKeyDown}
+            onPaste={onPaste}
           />
+          <ChatFiles
+            files={files}
+            onRemove={(removed) => {
+              setFiles((all) => all.filter((f) => f.id !== removed));
+            }}
+          />
+          {(files.length > 0 || uploading > 0) && (
+            <p className="muted small" role="status">
+              {uploading > 0
+                ? 'Adding…'
+                : 'Secrets and personal data are hidden in text files, but not in images and PDFs.'}
+            </p>
+          )}
           <div className="chat-form-row">
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              aria-label="Files to attach"
+              onChange={(event) => {
+                void attach([...(event.target.files ?? [])]);
+                // Lets the same file be chosen again.
+                event.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              className="secondary"
+              title="Images, PDFs and text files up to 5 MB. You can also drop or paste them."
+              disabled={files.length + uploading >= MAX_FILES}
+              onClick={() => picker.current?.click()}
+            >
+              Attach
+            </button>
             <select
               aria-label="Project"
               value={project}
@@ -345,7 +459,7 @@ export function Chat(props: ChatProps) {
                 Stop
               </button>
             ) : (
-              <button type="submit" disabled={!draft.trim()}>
+              <button type="submit" disabled={!draft.trim() || uploading > 0}>
                 Ask
               </button>
             )}

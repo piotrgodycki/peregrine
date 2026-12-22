@@ -10,13 +10,16 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
 import {
   ChatError,
+  ChatFileError,
   deleteConversation,
   type Executor,
+  getChatFiles,
   getConversation,
   listConversations,
   renameConversation,
@@ -24,26 +27,21 @@ import {
 } from '@peregrine/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { isTimeZone } from '../mcp/peregrine-mcp.js';
 import { DATABASE } from '../runtime/tokens.js';
+import { MAX_FILES_PER_QUESTION, UnsupportedFile } from './chat-files.js';
 import { type ChatEvent, ChatService, ChatUnavailable, type Person } from './chat.service.js';
 
 const conversationId = z.uuid();
-
-const timeZone = z.string().refine((zone) => {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}, 'is not a time zone');
+const fileId = z.uuid();
 
 const questionBody = z.strictObject({
   text: z.string().trim().min(1).max(8_000),
   conversationId: conversationId.optional(),
   replaces: z.number().int().positive().optional(),
   project: z.string().min(1).optional(),
-  timeZone: timeZone.default('UTC'),
+  files: z.array(fileId).max(MAX_FILES_PER_QUESTION).optional(),
+  timeZone: z.string().refine(isTimeZone, 'is not a time zone').default('UTC'),
 });
 
 const renameBody = z.strictObject({ title: z.string().trim().min(1).max(120) });
@@ -108,6 +106,49 @@ export class ChatController {
     if (!done) throw notFound();
   }
 
+  /** Stores a file to attach to a question; the body is its content. */
+  @Post('files')
+  async upload(@Req() request: FastifyRequest, @Query('name') name: unknown) {
+    const { personId } = await this.authenticate(request);
+    if (!Buffer.isBuffer(request.body)) {
+      throw new HttpException(
+        { error: 'invalid_request', message: 'Send the file as application/octet-stream.' },
+        400,
+      );
+    }
+    try {
+      return await this.chat.addFile(personId, typeof name === 'string' ? name : '', request.body);
+    } catch (error) {
+      if (error instanceof UnsupportedFile) {
+        throw new HttpException({ error: error.code, message: error.message }, 415);
+      }
+      if (error instanceof ChatUnavailable) throw unavailable(error);
+      throw error;
+    }
+  }
+
+  @Get('files/:id')
+  async file(
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Param('id') id: string,
+  ): Promise<void> {
+    const { personId } = await this.authenticate(request);
+    const [file] = fileId.safeParse(id).success ? await getChatFiles(this.db, personId, [id]) : [];
+    if (!file) throw notFound('file');
+    // Only images open in the browser; the rest is downloaded.
+    const disposition = file.kind === 'image' ? 'inline' : 'attachment';
+    await reply
+      .header('content-type', file.kind === 'text' ? 'text/plain; charset=utf-8' : file.mediaType)
+      .header(
+        'content-disposition',
+        `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, '_')}`,
+      )
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'private, no-store')
+      .send(file.data);
+  }
+
   /** Answers a question as server-sent events, each a JSON `ChatEvent`. */
   @Post('answers')
   async answer(
@@ -146,7 +187,9 @@ export class ChatController {
         send({ type: 'end', status: 'failed', messageId: null });
         raw.end();
       } else if (error instanceof ChatUnavailable) {
-        throw new HttpException({ error: error.code, message: error.message }, error.status);
+        throw unavailable(error);
+      } else if (error instanceof ChatFileError) {
+        throw new HttpException({ error: 'file_gone', message: error.message }, 400);
       } else if (error instanceof ChatError) {
         throw notFound();
       } else {
@@ -176,6 +219,10 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   );
 }
 
-function notFound(): HttpException {
-  return new HttpException({ error: 'not_found', message: 'There is no such conversation.' }, 404);
+function unavailable({ code, message, status }: ChatUnavailable): HttpException {
+  return new HttpException({ error: code, message }, status);
+}
+
+function notFound(what = 'conversation'): HttpException {
+  return new HttpException({ error: 'not_found', message: `There is no such ${what}.` }, 404);
 }

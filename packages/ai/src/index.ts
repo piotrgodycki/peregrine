@@ -25,6 +25,7 @@ export type {
   AnalysisOutcome,
   AnalysisRequest,
   AnalysisStop,
+  ChatAttachment,
   ChatOutcome,
   ChatRequest,
   ChatTurn,

@@ -5,9 +5,12 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addAnswer,
+  addChatFile,
   addQuestion,
   deleteConversation,
   deleteOldConversations,
+  deleteUnaskedFiles,
+  getChatFiles,
   getConversation,
   listConversations,
   monthlyChatSpendUsd,
@@ -93,6 +96,71 @@ describe('chat conversations', () => {
     await expect(replace(answerId ?? 0)).rejects.toThrow('no such question');
     const after = await replace(messages[0]?.id ?? 0);
     expect(after.messages.map((m) => m.text)).toEqual(['A2']);
+  });
+
+  it('attaches uploaded files to a question and keeps the chosen ones when it is replaced', async () => {
+    const now = at('2026-12-03T10:00:00Z');
+    const upload = (name: string, personId = 'anna') =>
+      addChatFile(
+        db,
+        personId,
+        { name, kind: 'text', mediaType: 'text/plain', data: Buffer.from(`in ${name}`) },
+        now,
+      );
+    const [a, b, other] = [await upload('a.txt'), await upload('b.txt'), await upload('c', 'ola')];
+    const { conversation, messages } = await addQuestion(
+      db,
+      { personId: 'anna', text: 'Read', files: [a.id, b.id] },
+      now,
+    );
+    expect(messages[0]?.files.map((f) => f.name).sort()).toEqual(['a.txt', 'b.txt']);
+
+    const replace = (files: string[]) =>
+      addQuestion(
+        db,
+        {
+          personId: 'anna',
+          text: 'Read again',
+          conversationId: conversation.id,
+          replaces: messages[0]?.id ?? 0,
+          files,
+        },
+        now,
+      );
+    // Someone else's file is refused, and nothing changes.
+    await expect(replace([a.id, other.id])).rejects.toThrow('attachment is gone');
+    expect(await getChatFiles(db, 'anna', [a.id, b.id, other.id])).toHaveLength(2);
+
+    const after = await replace([a.id]);
+    expect(after.messages.map((m) => m.files)).toEqual([[a]]);
+    const left = await getChatFiles(db, 'anna', [a.id, b.id]);
+    expect(left.map((f) => f.data.toString())).toEqual(['in a.txt']);
+    // A file belongs to one question.
+    await expect(
+      addQuestion(db, { personId: 'anna', text: 'Other', files: [a.id] }, now),
+    ).rejects.toThrow('attachment is gone');
+
+    await deleteConversation(db, 'anna', conversation.id);
+    expect(await getChatFiles(db, 'anna', [a.id])).toEqual([]);
+  });
+
+  it('keeps 20 uploads without a question, for a day', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 21; i++) {
+      const file = { name: `${i}`, kind: 'text' as const, mediaType: 'text/plain' };
+      const stored = await addChatFile(
+        db,
+        'tomasz',
+        { ...file, data: Buffer.from('x') },
+        new Date(at('2026-12-04T10:00:00Z').getTime() + i),
+      );
+      ids.push(stored.id);
+    }
+    const names = (await getChatFiles(db, 'tomasz', ids)).map((f) => Number(f.name));
+    expect(names).toHaveLength(20);
+    expect(names).not.toContain(0);
+    await deleteUnaskedFiles(db, at('2026-12-05T11:00:00Z'));
+    expect(await getChatFiles(db, 'tomasz', ids)).toEqual([]);
   });
 
   it('counts the month’s cost, also of deleted conversations', async () => {

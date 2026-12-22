@@ -15,6 +15,7 @@ import type {
   AnalysisRequest,
   ChatOutcome,
   ChatRequest,
+  ChatTurn,
 } from './provider.js';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -152,6 +153,20 @@ export function createClaudeProvider(options: ClaudeProviderOptions): AiProvider
       };
 
       try {
+        const messages = request.messages.map((m) => ({ role: m.role, content: contentOf(m) }));
+        if (request.messages.some((m) => m.files?.length)) {
+          // A long PDF can cost more than the whole answer may; counting its tokens is free.
+          const { input_tokens } = await client.beta.messages.countTokens(
+            { model: options.model, system: request.system, messages },
+            { signal: request.signal },
+          );
+          const reading = costUsd(
+            { ...NO_USAGE, cacheWriteTokens: input_tokens },
+            pricingFor(options.model),
+          );
+          if (reading >= request.maxCostUsd) return end('budget');
+        }
+
         const runner = client.beta.messages.toolRunner(
           {
             model: options.model,
@@ -164,7 +179,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions): AiProvider
             // Caches the growing conversation between tool calls and questions.
             cache_control: { type: 'ephemeral' },
             system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
-            messages: request.messages.map((m) => ({ role: m.role, content: m.text })),
+            messages,
             output_config: { effort: request.effort },
             tools: request.tools.map((tool) =>
               betaTool({
@@ -220,6 +235,41 @@ export function createClaudeProvider(options: ClaudeProviderOptions): AiProvider
 
 /** A rough size of a token, only for turns that ended before the API reported their usage. */
 const CHARACTERS_PER_TOKEN = 3;
+
+/** A turn's attachments, each with its name, followed by its text. */
+function contentOf(turn: ChatTurn): string | Anthropic.Beta.Messages.BetaContentBlockParam[] {
+  if (!turn.files?.length) return turn.text;
+  return [
+    ...turn.files.flatMap((file): Anthropic.Beta.Messages.BetaContentBlockParam[] => {
+      if (file.kind === 'image') {
+        const media_type =
+          file.mediaType as Anthropic.Beta.Messages.BetaBase64ImageSource['media_type'];
+        return [
+          { type: 'text', text: `Attached image: ${file.name}` },
+          {
+            type: 'image',
+            source: { type: 'base64', media_type, data: file.data.toString('base64') },
+          },
+        ];
+      }
+      return [
+        {
+          type: 'document',
+          title: file.name,
+          source:
+            file.kind === 'pdf'
+              ? {
+                  type: 'base64',
+                  media_type: 'application/pdf',
+                  data: file.data.toString('base64'),
+                }
+              : { type: 'text', media_type: 'text/plain', data: file.data.toString('utf8') },
+        },
+      ];
+    }),
+    { type: 'text', text: turn.text },
+  ];
+}
 
 function usageOf(message: Anthropic.Beta.Messages.BetaMessage): TokenUsage {
   return {

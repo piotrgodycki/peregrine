@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Executor } from './database.js';
-import { chatConversations, chatMessages, chatUsage } from './schema.js';
+import { chatConversations, chatFiles, chatMessages, chatUsage } from './schema.js';
 
 /*
  * Conversations with the AI in the web panel. Every function takes the person and works
@@ -21,16 +21,36 @@ export interface ChatConversation {
   lastMessageAt: Date;
 }
 
+export type ChatFileKind = 'image' | 'pdf' | 'text';
+
+export interface ChatFile {
+  id: string;
+  name: string;
+  kind: ChatFileKind;
+  /** Bytes. */
+  size: number;
+}
+
+export interface ChatFileContent extends ChatFile {
+  mediaType: string;
+  data: Buffer;
+}
+
 export interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
   text: string;
   status: ChatAnswerStatus;
   tools: ChatToolUse[];
+  /** Attached to a question. */
+  files: ChatFile[];
   createdAt: Date;
 }
 
 export class ChatError extends Error {}
+
+/** An attachment that is gone, or that is not the person's to attach here. */
+export class ChatFileError extends ChatError {}
 
 const owned = (personId: string, id: string) =>
   and(eq(chatConversations.id, id), eq(chatConversations.personId, personId));
@@ -39,6 +59,13 @@ const CONVERSATION = {
   id: chatConversations.id,
   title: chatConversations.title,
   lastMessageAt: chatConversations.lastMessageAt,
+};
+
+const FILE = {
+  id: chatFiles.id,
+  name: chatFiles.name,
+  kind: sql<ChatFileKind>`${chatFiles.kind}`,
+  size: chatFiles.size,
 };
 
 /** The person's conversations, the most recent first. */
@@ -70,6 +97,12 @@ export async function getConversation(
     .from(chatMessages)
     .where(eq(chatMessages.conversationId, id))
     .orderBy(asc(chatMessages.id));
+  const files = await db
+    .select({ messageId: chatFiles.messageId, file: FILE })
+    .from(chatFiles)
+    .innerJoin(chatMessages, eq(chatMessages.id, chatFiles.messageId))
+    .where(eq(chatMessages.conversationId, id))
+    .orderBy(asc(chatFiles.createdAt), asc(chatFiles.id));
   return {
     conversation,
     messages: rows.map((row) => ({
@@ -78,6 +111,7 @@ export async function getConversation(
       text: row.text,
       status: row.status as ChatAnswerStatus,
       tools: row.tools as ChatToolUse[],
+      files: files.filter((f) => f.messageId === row.id).map((f) => f.file),
       createdAt: row.createdAt,
     })),
   };
@@ -90,6 +124,8 @@ export interface NewQuestion {
   conversationId?: string;
   /** A question of the conversation to replace, together with everything after it. */
   replaces?: number;
+  /** Uploaded files to attach; also those of the replaced question that stay. */
+  files?: string[];
 }
 
 const TITLE_LENGTH = 80;
@@ -101,6 +137,7 @@ export async function addQuestion(
   now: Date = new Date(),
 ): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }> {
   const { personId, text, conversationId, replaces } = question;
+  const files = [...new Set(question.files ?? [])];
   return db.transaction(async (tx) => {
     let id = conversationId;
     if (id === undefined) {
@@ -125,18 +162,95 @@ export async function addQuestion(
           .from(chatMessages)
           .where(and(eq(chatMessages.conversationId, id), eq(chatMessages.id, replaces)));
         if (target?.role !== 'user') throw new ChatError('There is no such question.');
+        // Files that stay are taken off the old question, which takes the others with it.
+        if (files.length > 0) {
+          await tx
+            .update(chatFiles)
+            .set({ messageId: null })
+            .where(and(eq(chatFiles.messageId, replaces), inArray(chatFiles.id, files)));
+        }
         await tx
           .delete(chatMessages)
           .where(and(eq(chatMessages.conversationId, id), gte(chatMessages.id, replaces)));
       }
     }
-    await tx
+    const [message] = await tx
       .insert(chatMessages)
-      .values({ conversationId: id, role: 'user', text, status: 'done', createdAt: now });
+      .values({ conversationId: id, role: 'user', text, status: 'done', createdAt: now })
+      .returning({ id: chatMessages.id });
+    if (files.length > 0) {
+      const attached = await tx
+        .update(chatFiles)
+        .set({ messageId: message?.id })
+        .where(
+          and(
+            inArray(chatFiles.id, files),
+            eq(chatFiles.personId, personId),
+            isNull(chatFiles.messageId),
+          ),
+        )
+        .returning({ id: chatFiles.id });
+      if (attached.length < files.length) throw new ChatFileError('An attachment is gone.');
+    }
     const found = await getConversation(tx, personId, id);
     if (!found) throw new Error(`conversation ${id} disappeared`);
     return found;
   });
+}
+
+/** Uploads a person can have without asking about them; the oldest make room for new ones. */
+const MAX_UNASKED_FILES = 20;
+
+/** Stores an uploaded file until a question attaches it. */
+export async function addChatFile(
+  db: Executor,
+  personId: string,
+  file: Omit<ChatFileContent, 'id' | 'size'>,
+  now: Date = new Date(),
+): Promise<ChatFile> {
+  return db.transaction(async (tx) => {
+    const [stored] = await tx
+      .insert(chatFiles)
+      .values({ ...file, personId, size: file.data.length, createdAt: now })
+      .returning(FILE);
+    if (!stored) throw new Error('insert returned no row');
+    const extra = await tx
+      .select({ id: chatFiles.id })
+      .from(chatFiles)
+      .where(and(eq(chatFiles.personId, personId), isNull(chatFiles.messageId)))
+      .orderBy(desc(chatFiles.createdAt), desc(chatFiles.id))
+      .offset(MAX_UNASKED_FILES);
+    if (extra.length > 0) {
+      await tx.delete(chatFiles).where(
+        inArray(
+          chatFiles.id,
+          extra.map((f) => f.id),
+        ),
+      );
+    }
+    return stored;
+  });
+}
+
+/** The person's files with these ids, with their content. */
+export async function getChatFiles(
+  db: Executor,
+  personId: string,
+  ids: string[],
+): Promise<ChatFileContent[]> {
+  if (ids.length === 0) return [];
+  return db
+    .select({ ...FILE, mediaType: chatFiles.mediaType, data: chatFiles.data })
+    .from(chatFiles)
+    .where(and(eq(chatFiles.personId, personId), inArray(chatFiles.id, ids)));
+}
+
+/** Deletes files whose question was not asked within a day. */
+export async function deleteUnaskedFiles(db: Executor, now: Date = new Date()): Promise<void> {
+  const before = new Date(now.getTime() - 24 * 60 * 60_000);
+  await db
+    .delete(chatFiles)
+    .where(and(isNull(chatFiles.messageId), lt(chatFiles.createdAt, before)));
 }
 
 export interface FinishedAnswer {

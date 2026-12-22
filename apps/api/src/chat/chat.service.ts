@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   type AiProvider,
+  type ChatAttachment,
   CHAT_INSTRUCTIONS,
   chatQuestion,
   type ChatOutcome,
@@ -22,18 +23,23 @@ import {
 import type { LoadedConfig } from '@peregrine/config';
 import {
   addAnswer,
+  addChatFile,
   addQuestion,
   type ChatConversation,
+  type ChatFile,
   type ChatMessage,
   type ChatToolUse,
   deleteOldConversations,
+  deleteUnaskedFiles,
   type Executor,
+  getChatFiles,
   monthlyChatSpendUsd,
   projectAccess,
 } from '@peregrine/db';
 import { createPeregrineMcpServer } from '../mcp/peregrine-mcp.js';
 import { secretValues } from '../runtime/secrets.js';
 import { AI_PROVIDER, DATABASE, PEREGRINE_CONFIG } from '../runtime/tokens.js';
+import { readFile } from './chat-files.js';
 
 export interface Person {
   personId: string;
@@ -45,12 +51,14 @@ export interface Question {
   conversationId?: string | undefined;
   replaces?: number | undefined;
   project?: string | undefined;
+  /** Ids of uploaded files. */
+  files?: string[] | undefined;
   timeZone: string;
 }
 
 /** What the panel receives while an answer is written. */
 export type ChatEvent =
-  | { type: 'start'; conversation: ChatConversation; questionId: number }
+  | { type: 'start'; conversation: ChatConversation; questionId: number; files: ChatFile[] }
   | { type: 'tool'; tool: string }
   | { type: 'text'; text: string }
   | { type: 'end'; status: ChatOutcome['stop']; messageId: number | null };
@@ -71,6 +79,12 @@ const CLEANUP_INTERVAL_MS = 60 * 60_000;
 /** Earlier messages sent along with a question, and their total length. */
 const HISTORY_MESSAGES = 40;
 const HISTORY_CHARACTERS = 100_000;
+/**
+ * Attachments sent along with a question, the newest first. The AI provider takes larger
+ * images only in requests with at most 20 of them.
+ */
+const HISTORY_FILES = 20;
+const HISTORY_FILE_BYTES = 30 * 1024 * 1024;
 
 /**
  * Answers questions in the panel's chat with the read-only tools of Peregrine's own MCP
@@ -125,10 +139,17 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
     const days = this.config.peregrine.ai?.chat?.retentionDays ?? DEFAULT_RETENTION_DAYS;
     try {
       const deleted = await deleteOldConversations(this.db, days);
+      await deleteUnaskedFiles(this.db);
       if (deleted > 0) this.logger.log(`Deleted ${deleted} conversations older than ${days} days`);
     } catch (error) {
       this.logger.error(`Deleting old conversations failed: ${String(error)}`);
     }
+  }
+
+  /** Stores a file for the person's next question. Throws UnsupportedFile. */
+  async addFile(personId: string, name: string, data: Buffer): Promise<ChatFile> {
+    if (!this.available) throw chatOff();
+    return addChatFile(this.db, personId, readFile(name, data, this.mask));
   }
 
   /**
@@ -144,7 +165,7 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
     const settings = this.config.peregrine.ai?.chat;
     const provider = this.provider;
     if (!settings || !provider?.chat) {
-      throw new ChatUnavailable(404, 'chat_off', 'The chat is not set up on this installation.');
+      throw chatOff();
     }
     const projects = await this.projectsFor(person.personId);
     const project = projects.find((p) => p.id === question.project);
@@ -173,10 +194,12 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
         text: maskText(question.text, this.mask).text,
         ...(question.conversationId ? { conversationId: question.conversationId } : {}),
         ...(question.replaces ? { replaces: question.replaces } : {}),
+        ...(question.files ? { files: question.files } : {}),
       });
       const asked = messages.at(-1);
       if (!asked) throw new Error('the question was not stored');
-      send({ type: 'start', conversation, questionId: asked.id });
+      send({ type: 'start', conversation, questionId: asked.id, files: asked.files });
+      const turns = await this.withFiles(person.personId, recent(messages));
 
       const used: ChatToolUse[] = [];
       let text = '';
@@ -189,8 +212,9 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
         outcome = await provider.chat({
           system: CHAT_INSTRUCTIONS,
           messages: [
-            ...history(messages.slice(0, -1)),
+            ...turns.slice(0, -1),
             {
+              ...turns.at(-1),
               role: 'user',
               text: chatQuestion(asked.text, {
                 now: new Date(),
@@ -247,6 +271,41 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
     }
   }
 
+  /** Turns for the model; attachments past the limits are only named. */
+  private async withFiles(personId: string, messages: ChatMessage[]): Promise<ChatTurn[]> {
+    let bytes = 0;
+    const sent = messages
+      .flatMap((m) => m.files)
+      .reverse()
+      .slice(0, HISTORY_FILES)
+      .filter((file) => (bytes += file.size) <= HISTORY_FILE_BYTES);
+    const contents = new Map(
+      (
+        await getChatFiles(
+          this.db,
+          personId,
+          sent.map((f) => f.id),
+        )
+      ).map((f) => [f.id, f]),
+    );
+    return messages.map((message) => {
+      const files: ChatAttachment[] = [];
+      const left: string[] = [];
+      for (const { id, name } of message.files) {
+        const file = contents.get(id);
+        if (file) files.push(file);
+        else left.push(name);
+      }
+      return {
+        role: message.role,
+        text: left.length
+          ? `[Attachments not sent again: ${left.join(', ')}]\n\n${message.text}`
+          : message.text,
+        ...(files.length ? { files } : {}),
+      };
+    });
+  }
+
   /** Peregrine's own MCP tools, without the ones that change anything. */
   private async connectTools(person: Person, projectIds: string[]) {
     const server = createPeregrineMcpServer({
@@ -266,17 +325,21 @@ export class ChatService implements OnApplicationBootstrap, OnApplicationShutdow
   }
 }
 
-/** The newest earlier messages that fit, starting with a question. */
-function history(messages: ChatMessage[]): ChatTurn[] {
-  const turns: ChatTurn[] = [];
+/** The question and the newest messages before it that fit, starting with a question. */
+function recent(messages: ChatMessage[]): ChatMessage[] {
+  const kept = messages.slice(-1);
   let characters = 0;
-  for (const message of messages.slice(-HISTORY_MESSAGES).reverse()) {
+  for (const message of messages.slice(-HISTORY_MESSAGES - 1, -1).reverse()) {
     // An answer stopped before its first word has no text; the API refuses empty messages.
     if (!message.text.trim()) continue;
     characters += message.text.length;
     if (characters > HISTORY_CHARACTERS) break;
-    turns.unshift({ role: message.role, text: message.text });
+    kept.unshift(message);
   }
-  while (turns[0]?.role === 'assistant') turns.shift();
-  return turns;
+  while (kept[0]?.role === 'assistant') kept.shift();
+  return kept;
+}
+
+function chatOff(): ChatUnavailable {
+  return new ChatUnavailable(404, 'chat_off', 'The chat is not set up on this installation.');
 }
