@@ -19,8 +19,8 @@ Every page is limited to the projects the person owns or views, or shows all of 
 
 ## Signing in
 
-People sign in with their person token, the same one Claude Code uses for the
-[MCP server](mcp.md):
+People sign in with their person token, the same one they connect their AI app to the
+[MCP server](mcp.md) with:
 
 ```sh
 peregrine person token create anna

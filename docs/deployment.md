@@ -38,8 +38,21 @@ docker compose up -d
   the read-only `peregrine_panel` role the panel connects with.
 - The API and the panel listen on `127.0.0.1` only. Put a reverse proxy with HTTPS in front
   of them (Caddy, nginx, Traefik) and expose the paths you need: `/v1/ingest` for agents,
-  `/mcp` for Claude Code, `/v1/integrations/jira/webhook` for Jira, and the panel.
+  `/mcp` for AI apps, `/oauth/` and `/.well-known/oauth-` for signing in from them,
+  `/v1/integrations/jira/webhook` for Jira, and the panel.
+- `PUBLIC_URL` in `.env` is the HTTPS address of that proxy. It turns on signing in from
+  Claude, ChatGPT and other AI apps (see [mcp.md](mcp.md#signing-in-from-an-ai-app)).
 - Database migrations run when the API starts.
+
+With Caddy, which gets the HTTPS certificate itself, one host can serve both:
+
+```caddyfile
+peregrine.example.com {
+	@api path /v1/ingest /mcp /oauth/* /.well-known/oauth-* /v1/integrations/jira/webhook
+	reverse_proxy @api 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:3001
+}
+```
 
 ## Configuration deploys
 
