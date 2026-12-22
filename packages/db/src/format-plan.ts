@@ -9,13 +9,25 @@ const SYMBOL: Record<Action, string> = {
   remove: '-',
 };
 
-const ORDER: Record<string, number> = { person: 0, project: 1, server: 2, hosted: 3, owner: 4 };
+const ORDER: Record<string, number> = {
+  person: 0,
+  project: 1,
+  server: 2,
+  hosted: 3,
+  owner: 4,
+  viewer: 5,
+};
 
 function describe(change: Change): string {
   if (change.entity === 'owner') {
     const [project, role, person] = change.key.split('/');
     const verb = change.action === 'add' ? 'becomes' : 'is no longer';
     return `owner  ${person ?? ''} ${verb} ${role ?? ''} of ${project ?? ''}`;
+  }
+  if (change.entity === 'viewer') {
+    const [project, person] = change.key.split('/');
+    const verb = change.action === 'add' ? 'can see' : 'is no longer a viewer of';
+    return `viewer  ${person ?? ''} ${verb} ${project ?? ''}`;
   }
   const label = change.entity === 'hosted' ? 'hosted platform' : change.entity;
   const suffix =

@@ -7,10 +7,11 @@ import {
   people,
   projectOwners,
   projects,
+  projectViewers,
   servers,
 } from './schema.js';
 
-export type Entity = 'person' | 'project' | 'server' | 'hosted' | 'owner';
+export type Entity = 'person' | 'project' | 'server' | 'hosted' | 'owner' | 'viewer';
 export type Action = 'create' | 'update' | 'restore' | 'archive' | 'add' | 'remove';
 
 export interface FieldChange {
@@ -23,7 +24,7 @@ export interface FieldChange {
 export interface Change {
   action: Action;
   entity: Entity;
-  /** `anna`, `shop`, `shop/web-1`, `shop/vercel/prj_1`, `shop/frontend/anna`. */
+  /** `anna`, `shop`, `shop/web-1`, `shop/vercel/prj_1`, `shop/frontend/anna` (owner), `shop/anna` (viewer). */
   key: string;
   fields?: FieldChange[];
 }
@@ -41,6 +42,7 @@ interface State {
   server: Map<string, Fields>;
   hosted: Map<string, Fields>;
   owner: Set<string>;
+  viewer: Set<string>;
 }
 
 /** The state the configuration asks for, keyed the same way as the database rows. */
@@ -51,6 +53,7 @@ function desiredState(config: LoadedConfig): State {
     server: new Map(),
     hosted: new Map(),
     owner: new Set(),
+    viewer: new Set(),
   };
   for (const person of config.people.people) {
     state.person.set(person.id, {
@@ -58,6 +61,7 @@ function desiredState(config: LoadedConfig): State {
       email: person.email,
       jiraAccountId: person.jira?.accountId ?? null,
       teamsUpn: person.teams?.upn ?? null,
+      access: person.access,
     });
   }
   for (const { id, project } of config.projects) {
@@ -78,6 +82,7 @@ function desiredState(config: LoadedConfig): State {
     for (const [role, owners] of Object.entries(project.owners)) {
       for (const personId of owners) state.owner.add(`${id}/${role}/${personId}`);
     }
+    for (const personId of project.viewers) state.viewer.add(`${id}/${personId}`);
   }
   return state;
 }
@@ -94,13 +99,20 @@ async function currentState(db: Executor) {
   const serverRows = await db.select().from(servers);
   const hostedRows = await db.select().from(hostedPlatforms);
   const ownerRows = await db.select().from(projectOwners);
+  const viewerRows = await db.select().from(projectViewers);
 
   return {
     person: new Map(
       personRows.map((p) => [
         p.id,
         toRow(
-          { name: p.name, email: p.email, jiraAccountId: p.jiraAccountId, teamsUpn: p.teamsUpn },
+          {
+            name: p.name,
+            email: p.email,
+            jiraAccountId: p.jiraAccountId,
+            teamsUpn: p.teamsUpn,
+            access: p.access,
+          },
           p.archivedAt,
         ),
       ]),
@@ -124,6 +136,7 @@ async function currentState(db: Executor) {
       ]),
     ),
     owner: new Set(ownerRows.map((o) => `${o.projectId}/${o.role}/${o.personId}`)),
+    viewer: new Set(viewerRows.map((v) => `${v.projectId}/${v.personId}`)),
   };
 }
 
@@ -134,7 +147,7 @@ function diffFields(from: Fields, to: Fields): FieldChange[] {
 }
 
 function diffEntity(
-  entity: Exclude<Entity, 'owner'>,
+  entity: Exclude<Entity, 'owner' | 'viewer'>,
   desired: Map<string, Fields>,
   current: Map<string, Row>,
 ): Change[] {
@@ -163,6 +176,21 @@ function diffEntity(
   return changes;
 }
 
+function diffAssignments(
+  entity: 'owner' | 'viewer',
+  desired: Set<string>,
+  current: Set<string>,
+): Change[] {
+  return [
+    ...[...current]
+      .filter((key) => !desired.has(key))
+      .map((key): Change => ({ action: 'remove', entity, key })),
+    ...[...desired]
+      .filter((key) => !current.has(key))
+      .map((key): Change => ({ action: 'add', entity, key })),
+  ];
+}
+
 /**
  * Compares the configuration with the database and lists what a sync would change,
  * without changing anything.
@@ -171,21 +199,13 @@ export async function planSync(db: Executor, config: LoadedConfig): Promise<Chan
   const desired = desiredState(config);
   const current = await currentState(db);
 
-  const owners: Change[] = [
-    ...[...current.owner]
-      .filter((key) => !desired.owner.has(key))
-      .map((key): Change => ({ action: 'remove', entity: 'owner', key })),
-    ...[...desired.owner]
-      .filter((key) => !current.owner.has(key))
-      .map((key): Change => ({ action: 'add', entity: 'owner', key })),
-  ];
-
   return [
     ...diffEntity('person', desired.person, current.person),
     ...diffEntity('project', desired.project, current.project),
     ...diffEntity('server', desired.server, current.server),
     ...diffEntity('hosted', desired.hosted, current.hosted),
-    ...owners,
+    ...diffAssignments('owner', desired.owner, current.owner),
+    ...diffAssignments('viewer', desired.viewer, current.viewer),
   ];
 }
 
@@ -220,6 +240,7 @@ export async function applySync(
         email: fields.email as string,
         jiraAccountId: fields.jiraAccountId as string | null,
         teamsUpn: fields.teamsUpn as string | null,
+        access: fields.access as string,
         updatedAt: now,
         archivedAt: null,
       };
@@ -285,6 +306,17 @@ export async function applySync(
     for (const change of byAction('owner', 'add')) {
       const [projectId = '', role = '', personId = ''] = change.key.split('/');
       await tx.insert(projectOwners).values({ projectId, role, personId });
+    }
+
+    for (const change of byAction('viewer', 'remove')) {
+      const [projectId = '', personId = ''] = change.key.split('/');
+      await tx
+        .delete(projectViewers)
+        .where(and(eq(projectViewers.projectId, projectId), eq(projectViewers.personId, personId)));
+    }
+    for (const change of byAction('viewer', 'add')) {
+      const [projectId = '', personId = ''] = change.key.split('/');
+      await tx.insert(projectViewers).values({ projectId, personId });
     }
 
     const archived = { archivedAt: now, updatedAt: now };

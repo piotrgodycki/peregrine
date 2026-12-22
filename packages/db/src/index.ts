@@ -141,6 +141,7 @@ export {
   type ReportFinding,
 } from './report.js';
 export { formatMinutes, renderMonthlyReport } from './report-text.js';
+export { type ProjectAccess, projectAccess } from './access.js';
 export {
   type ConfigDeploymentRow,
   listConfigDeployments,

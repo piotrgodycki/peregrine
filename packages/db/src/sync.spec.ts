@@ -90,7 +90,7 @@ describe('applySync', () => {
     ]);
 
     const [deployment] = await db.select().from(schema.configDeployments);
-    expect(deployment).toMatchObject({ commit: 'abc123', changeCount: 19 });
+    expect(deployment).toMatchObject({ commit: 'abc123', changeCount: 20 });
   });
 
   it('updates changed fields and lists them in the plan', async () => {
@@ -195,8 +195,9 @@ describe('formatPlan', () => {
         '- owner  ola is no longer backend of corporate-site',
         '- owner  tomasz is no longer devops of corporate-site',
         '+ owner  ola becomes frontend of shop-frontend',
+        '- viewer  anna is no longer a viewer of corporate-site',
         '',
-        'Plan: 1 to add, 1 to change, 7 to archive or remove.',
+        'Plan: 1 to add, 1 to change, 8 to archive or remove.',
       ].join('\n'),
     );
   });

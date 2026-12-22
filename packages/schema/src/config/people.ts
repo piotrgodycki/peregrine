@@ -5,6 +5,11 @@ export const person = z.strictObject({
   id: slug,
   name: z.string().min(1),
   email: z.email(),
+  /**
+   * Projects the person sees in the panel, the chat and Peregrine's MCP server: `assigned`
+   * for those that name them as an owner or viewer, `all` for every project.
+   */
+  access: z.enum(['assigned', 'all']).default('assigned'),
   /** Atlassian account used as the Jira assignee. */
   jira: z.strictObject({ accountId: z.string().min(1) }).optional(),
   /** Microsoft Entra user principal name, used for @mentions in Teams. */
@@ -17,7 +22,7 @@ export const person = z.strictObject({
     .optional(),
 });
 
-/** `people.yaml`: everyone who can own a project or receive notifications. */
+/** `people.yaml`: everyone who can own or see a project or receive notifications. */
 export const peopleFile = z.strictObject({
   version: formatVersion,
   people: z.array(person).min(1),
