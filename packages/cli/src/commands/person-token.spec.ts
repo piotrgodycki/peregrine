@@ -37,7 +37,7 @@ describe('peregrine person token', () => {
   it('issues, lists and revokes a token', async () => {
     const created = await personTokenCreateCommand('anna', opts, {}, deps);
     const token = /pgp_[\w-]{43}/.exec(created.output)?.[0] ?? '';
-    expect(created.output).toContain('MCP token for anna:');
+    expect(created.output).toContain('Person token for anna:');
     expect(await verifyPersonToken(db, token)).toMatchObject({ personId: 'anna' });
 
     const listed = await personTokenListCommand(undefined, opts, {}, deps);

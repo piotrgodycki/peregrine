@@ -187,11 +187,11 @@ export function buildProgram(): Command {
     .command('person')
     .description('Work with the people from people.yaml.')
     .command('token')
-    .description('Issue, list and revoke the tokens people use with the MCP server.');
+    .description('Issue, list and revoke the tokens people sign in with.');
 
   personToken
     .command('create')
-    .description('Issue an MCP token for a person in the deployed configuration. Shown only once.')
+    .description('Issue a token for a person in the deployed configuration. Shown only once.')
     .argument('<person>', 'person id from people.yaml')
     .option(...dbOption)
     .option('--json', 'print the result as JSON')
@@ -217,7 +217,7 @@ export function buildProgram(): Command {
 
   personToken
     .command('revoke')
-    .description('Revoke a person token at once.')
+    .description('Revoke a person token at once, with the AI apps connected with it.')
     .argument('<token>', 'token id or prefix (from `peregrine person token list`)')
     .option(...dbOption)
     .option('--json', 'print the result as JSON')
