@@ -1,5 +1,14 @@
 # Peregrine
 
+[![CI](https://github.com/piotrgodycki/peregrine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/piotrgodycki/peregrine/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-1b5e87?labelColor=17303f)](LICENSE)
+[![Status: early development](https://img.shields.io/badge/status-early%20development-f2b21b?labelColor=17303f)](#peregrine)
+[![Node.js 22.12+](https://img.shields.io/badge/node-22.12%2B-1b5e87?labelColor=17303f&logo=nodedotjs&logoColor=white)](.nvmrc)
+[![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-1b5e87?labelColor=17303f&logo=typescript&logoColor=white)](tsconfig.base.json)
+[![NestJS](https://img.shields.io/badge/NestJS-Fastify-1b5e87?labelColor=17303f&logo=nestjs&logoColor=white)](apps/api)
+[![MCP server](https://img.shields.io/badge/MCP-server-1b5e87?labelColor=17303f&logo=modelcontextprotocol&logoColor=white)](docs/mcp.md)
+[![Docker images on GHCR](https://img.shields.io/badge/docker-ghcr.io-1b5e87?labelColor=17303f&logo=docker&logoColor=white)](docs/deployment.md)
+
 Self-hosted monitoring for agencies and teams that run many web projects at once.
 Peregrine keeps an up-to-date inventory of what runs where, matches it against
 vulnerability feeds, turns logs and metrics into deduplicated incidents, and routes
@@ -16,10 +25,21 @@ each incident to the person who owns the project.
 
 ## How it works
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.png" />
+  <img
+    src="docs/assets/architecture-light.png"
+    alt="Peregrine architecture: agents on your servers push readings to the central service, which keeps the inventory, matches vulnerabilities, evaluates rules and opens incidents. Owners are told on Slack, Discord and by email, Jira gets an issue per incident, and people reach the service through the read-only web panel or the MCP server from their own AI tool. Configuration comes from a private repository."
+    width="100%"
+  />
+</picture>
+
 - **Agents** on your servers send versions, process state, log excerpts and resource
   usage to the central service.
 - **The central service** (this repository) stores readings, keeps the inventory,
   evaluates rules, opens incidents and sends notifications.
+- **People** see their projects in the read-only web panel, and reach incidents, logs and
+  project skills from their own AI tool through the MCP server.
 - **Configuration is code.** Projects, people and their roles, channels, rules,
   AI skills and MCP servers live in a separate, private configuration repository.
   Changes go through pull requests and are deployed on merge.
