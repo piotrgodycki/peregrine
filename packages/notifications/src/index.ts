@@ -1,5 +1,11 @@
 export { type Audience, audienceFor, type Recipient } from './audience.js';
 export { type Channel, type OutgoingMessage, PermanentDeliveryError } from './channel.js';
+export {
+  createDiscordChannel,
+  type DiscordChannelOptions,
+  discordPayload,
+  escapeDiscord,
+} from './discord.js';
 export { createEmailChannel, type EmailChannelOptions } from './email.js';
 export {
   type IncidentSnapshot,
