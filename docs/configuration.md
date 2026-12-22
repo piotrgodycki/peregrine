@@ -16,7 +16,7 @@ peregrine-config/
   rules.yaml                # default rules for every project (optional)
   projects/
     <project-id>/           # the directory name is the project id
-      project.yaml          # servers, owners by role, channels, Jira mapping, AI tool rules
+      project.yaml          # servers, owners by role, viewers, channels, Jira mapping, AI tool rules
       rules.yaml            # project-only rules and overrides of the defaults (optional)
       mcp.json              # MCP servers for incident analysis (optional)
       context.md            # what the AI should know about the project (optional)
@@ -46,6 +46,36 @@ GitHub Secrets, a secret manager or the server's environment. References also wo
 longer strings, for example `"Authorization": "Bearer ${secret:GITHUB_MCP_TOKEN}"` in
 `mcp.json`. Credential-like keys in `mcp.json` (`token`, `password`, `Authorization`, …)
 that hold a literal value fail validation.
+
+## Who sees a project
+
+In the web panel, the chat and Peregrine's MCP server a person sees only their projects:
+
+| Person                              | Sees          | Is told about incidents   |
+| ----------------------------------- | ------------- | ------------------------- |
+| under `owners` in `project.yaml`    | the project   | yes, by role              |
+| under `viewers` in `project.yaml`   | the project   | no                        |
+| with `access: all` in `people.yaml` | every project | only where they are owner |
+| none of these                       | no project    | no                        |
+
+```yaml
+# people.yaml
+people:
+  - id: ola
+    name: Aleksandra Wiśniewska
+    email: ola@example.com
+    access: all # default: assigned, the projects she owns or views
+```
+
+```yaml
+# projects/corporate-site/project.yaml
+viewers: [anna]
+```
+
+A project someone does not see looks like one that does not exist. Changes to people in the
+deployment history are shown only with `access: all`. A change applies once the
+configuration is deployed. The CLI works with the database's own credentials and is not
+limited.
 
 ## Rules
 
@@ -89,7 +119,7 @@ peregrine config validate path/to/peregrine-config
 ```
 
 The command checks each file against its schema and the references between files:
-owners must exist in `people.yaml`, roles must be listed in `peregrine.yaml`, Jira and
+owners and viewers must exist in `people.yaml`, roles must be listed in `peregrine.yaml`, Jira and
 email must be configured before projects use them, overrides must point at existing
 rules, and every skill needs `SKILL.md` with a name and description. Errors point at the
 file, line and column:
@@ -114,7 +144,7 @@ accepts requests it:
 
 1. applies pending database migrations,
 2. validates the configuration and refuses to start if it has errors,
-3. syncs people, projects, servers, hosted platforms and owners into the database, and logs
+3. syncs people, projects, servers, hosted platforms, owners and viewers into the database, and logs
    what changed.
 
 Rules, MCP servers, skills and `context.md` are read from the configuration directly; only

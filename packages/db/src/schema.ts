@@ -37,6 +37,8 @@ export const people = pgTable('people', {
   email: text('email').notNull(),
   jiraAccountId: text('jira_account_id'),
   teamsUpn: text('teams_upn'),
+  /** `all` projects, or only the `assigned` ones: those the person owns or views. */
+  access: text('access').notNull().default('assigned'),
   ...timestamps,
 });
 
@@ -90,6 +92,21 @@ export const projectOwners = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.role, t.personId] })],
+);
+
+/** Who sees a project without owning it. Replaced like the owners. */
+export const projectViewers = pgTable(
+  'project_viewers',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    personId: text('person_id')
+      .notNull()
+      .references(() => people.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.personId] })],
 );
 
 /**

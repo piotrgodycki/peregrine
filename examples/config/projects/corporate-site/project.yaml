@@ -18,6 +18,9 @@ owners:
   backend: [ola]
   devops: [tomasz]
 
+# See the project in the panel, the chat and Claude Code, but get no notifications.
+viewers: [anna]
+
 notifications:
   email:
     cc: [aem-team@example.com]

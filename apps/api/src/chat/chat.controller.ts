@@ -66,9 +66,9 @@ export class ChatController {
 
   @Get()
   async status(@Req() request: FastifyRequest) {
-    await this.authenticate(request);
+    const { personId } = await this.authenticate(request);
     return this.chat.available
-      ? { available: true, projects: this.chat.projects }
+      ? { available: true, projects: await this.chat.projectsFor(personId) }
       : { available: false, projects: [] };
   }
 

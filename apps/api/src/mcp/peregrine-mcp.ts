@@ -27,8 +27,8 @@ export interface McpContext {
   /** The person whose token opened the session. */
   person: { personId: string; name: string };
   mask: MaskOptions;
-  /** Leaves other projects out of every tool. Default: all projects. */
-  projectIds?: string[];
+  /** The projects every tool is limited to: what the person sees, or fewer. */
+  projectIds: string[];
   version: string;
 }
 
@@ -62,9 +62,9 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
     isError: true,
   });
   const scope = context.projectIds;
-  const projects = config.projects.filter((p) => !scope || scope.includes(p.id));
+  const projects = config.projects.filter((p) => scope.includes(p.id));
   const projectOf = (id: string) => projects.find((p) => p.id === id);
-  const inScope = (row: { projectId: string }) => !scope || scope.includes(row.projectId);
+  const inScope = (row: { projectId: string }) => scope.includes(row.projectId);
   const unknownProject = (id: string) =>
     failure(`There is no project "${id}". Projects: ${projects.map((p) => p.id).join(', ')}.`);
   const readOnly = { readOnlyHint: true, openWorldHint: false };
@@ -78,8 +78,7 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
       inputSchema: {},
       annotations: readOnly,
     },
-    async () =>
-      result((await listProjectSummaries(db)).filter((p) => inScope({ projectId: p.id }))),
+    async () => result(await listProjectSummaries(db, { projectIds: scope })),
   );
 
   server.registerTool(
@@ -104,7 +103,7 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
         status === 'all' ? [...STATUSES] : status ? [status] : ['open', 'acknowledged'];
       const rows = await listIncidents(db, {
         ...(project ? { projectId: project } : {}),
-        ...(scope ? { projectIds: scope } : {}),
+        projectIds: scope,
         statuses,
         limit: limit ?? 50,
       });
@@ -350,6 +349,8 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ id }) => {
+      const found = await getIncident(db, id);
+      if (!found || !inScope(found.incident)) return failure(`There is no incident ${id}.`);
       try {
         const incident = await acknowledgeIncident(db, id, context.person.personId);
         return result({

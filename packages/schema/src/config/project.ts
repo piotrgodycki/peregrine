@@ -61,6 +61,11 @@ export const projectFile = z
     hosted: z.array(hostedPlatform).default([]),
     /** Role → people (by id from people.yaml) responsible for the project in that role. */
     owners: z.record(slug, z.array(slug).min(1)),
+    /**
+     * People (by id from people.yaml) who see the project without owning it, such as
+     * managers and testers. They get no notifications.
+     */
+    viewers: z.array(slug).default([]),
     notifications: z
       .strictObject({
         email: z.strictObject({ cc: z.array(z.email()).default([]) }).optional(),

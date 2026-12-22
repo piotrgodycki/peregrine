@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { ProjectAccess } from './access.js';
 import type { Executor } from './database.js';
 import { configDeployments, incidents, people, projectOwners, projects } from './schema.js';
 import { listServers, type ServerOverview } from './queries.js';
@@ -29,7 +30,7 @@ export interface ProjectSummary {
 /** Projects in the deployed configuration with their owners, agent status and open incidents. */
 export async function listProjectSummaries(
   db: Executor,
-  filter: { projectId?: string } = {},
+  filter: { projectId?: string; projectIds?: string[] } = {},
 ): Promise<ProjectSummary[]> {
   const projectRows = await db
     .select({
@@ -43,6 +44,7 @@ export async function listProjectSummaries(
       and(
         isNull(projects.archivedAt),
         filter.projectId ? eq(projects.id, filter.projectId) : undefined,
+        filter.projectIds ? inArray(projects.id, filter.projectIds) : undefined,
       ),
     )
     .orderBy(asc(projects.name), asc(projects.id));
@@ -106,15 +108,27 @@ export interface ConfigDeploymentRow {
   changes: Change[];
 }
 
-/** Configuration deployments, newest first. The first one is what runs now. */
+/**
+ * Configuration deployments, newest first. The first one is what runs now. With `access`
+ * the changes are only those of the projects it covers; changes to people need access to
+ * every project.
+ */
 export async function listConfigDeployments(
   db: Executor,
-  { limit = 20 }: { limit?: number } = {},
+  { limit = 20, access }: { limit?: number; access?: ProjectAccess } = {},
 ): Promise<ConfigDeploymentRow[]> {
   const rows = await db
     .select()
     .from(configDeployments)
     .orderBy(desc(configDeployments.id))
     .limit(limit);
-  return rows.map((row) => ({ ...row, changes: row.changes as Change[] }));
+  return rows.map((row) => {
+    const changes = row.changes as Change[];
+    if (!access || access.all) return { ...row, changes };
+    const visible = changes.filter(
+      ({ entity, key }) =>
+        entity !== 'person' && access.projectIds.includes(key.split('/')[0] ?? ''),
+    );
+    return { ...row, changes: visible, changeCount: visible.length };
+  });
 }

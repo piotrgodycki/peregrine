@@ -22,5 +22,7 @@ people:
   - id: ola
     name: Aleksandra Wiśniewska
     email: ola@example.com
+    # Sees every project, not only those she owns or views.
+    access: all
     teams:
       upn: ola@example.com

@@ -89,6 +89,18 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('rejects a viewer who is not in people.yaml', async () => {
+    await edit('projects/corporate-site/project.yaml', (t) =>
+      t.replace('viewers: [anna]', 'viewers: [anna, marek]'),
+    );
+
+    const { issues } = await loadConfig(root);
+
+    expect(errors(issues)).toMatchObject([
+      { path: 'viewers[1]', message: 'person "marek" is not in people.yaml' },
+    ]);
+  });
+
   it('rejects a role that peregrine.yaml does not define', async () => {
     await edit('projects/corporate-site/project.yaml', (t) =>
       t.replace('backend: [ola]', 'qa: [ola]'),

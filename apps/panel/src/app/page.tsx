@@ -10,15 +10,15 @@ import {
   shortCommit,
   timeAgo,
 } from '../lib/format';
-import { requireSession } from '../lib/session';
+import { requireAccess } from '../lib/session';
 
 export const metadata: Metadata = { title: 'Projects' };
 
 export default async function ProjectsPage() {
-  await requireSession();
+  const { projectIds } = await requireAccess();
   const db = database();
   const [projects, [deployment]] = await Promise.all([
-    listProjectSummaries(db),
+    listProjectSummaries(db, { projectIds }),
     listConfigDeployments(db, { limit: 1 }),
   ]);
 
@@ -67,7 +67,10 @@ export default async function ProjectsPage() {
         })}
       </div>
       {projects.length === 0 && (
-        <p className="muted">No projects yet. Add one in the configuration repository.</p>
+        <p className="muted">
+          No projects to show. The configuration repository says who sees a project: its owners and
+          viewers, and people with access to all.
+        </p>
       )}
     </>
   );

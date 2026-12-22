@@ -14,6 +14,9 @@ thing people create here; the central service stores them, not the panel.
 | `/chat`           | A chat with the AI about the projects, when it is turned on (see [chat.md](chat.md))       |
 | `/config`         | The running configuration commit and the history of deployments with what each one changed |
 
+Every page is limited to the projects the person owns or views, or shows all of them with
+`access: all` (see [configuration.md](configuration.md#who-sees-a-project)).
+
 ## Signing in
 
 People sign in with their person token, the same one Claude Code uses for the

@@ -309,6 +309,12 @@ function checkProject(
     }
   }
 
+  for (const [index, personId] of project.viewers.entries()) {
+    if (!byId.has(personId)) {
+      issues.push(source.issueAt(['viewers', index], `person "${personId}" is not in people.yaml`));
+    }
+  }
+
   const serverIds = new Set<string>();
   for (const [index, server] of project.servers.entries()) {
     if (serverIds.has(server.id)) {
