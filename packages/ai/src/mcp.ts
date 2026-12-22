@@ -43,6 +43,55 @@ export function toolAllowed(
     : { allowed: false, reason: 'not marked read-only' };
 }
 
+export interface ClientToolOptions {
+  policy?: ToolPolicy | undefined;
+  timeoutMs?: number;
+  rename?: (name: string) => string;
+  describe?: (description: string) => string;
+}
+
+/** The tools of a connected MCP server that the policy allows. */
+export async function listClientTools(
+  client: Client,
+  {
+    policy,
+    timeoutMs = 30_000,
+    rename = (name) => name,
+    describe = (text) => text,
+  }: ClientToolOptions = {},
+): Promise<{ tools: AiTool[]; skipped: { tool: string; reason: string }[] }> {
+  const tools: AiTool[] = [];
+  const skipped: { tool: string; reason: string }[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await client.listTools(cursor ? { cursor } : {}, { timeout: timeoutMs });
+    for (const tool of page.tools) {
+      const verdict = toolAllowed(tool, policy);
+      if (!verdict.allowed) {
+        skipped.push({ tool: tool.name, reason: verdict.reason });
+        continue;
+      }
+      tools.push({
+        name: rename(tool.name)
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, MAX_NAME),
+        description: describe(tool.description ?? tool.name),
+        inputSchema: { ...tool.inputSchema, type: 'object' },
+        async run(input) {
+          const result = await client.callTool({ name: tool.name, arguments: input }, undefined, {
+            timeout: timeoutMs,
+          });
+          const text = toText(result.content);
+          if (result.isError) throw new Error(text || `${tool.name} failed`);
+          return text;
+        },
+      });
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { tools, skipped };
+}
+
 /**
  * Connects to a project's MCP servers and offers the allowed tools as `<server>__<tool>`.
  * A server that cannot be reached is reported and left out; the analysis goes on.
@@ -67,34 +116,14 @@ export async function connectMcpTools(
       await client.connect(transport, { timeout: timeoutMs });
       clients.push(client);
 
-      let cursor: string | undefined;
-      do {
-        const page = await client.listTools(cursor ? { cursor } : {}, { timeout: timeoutMs });
-        for (const tool of page.tools) {
-          const verdict = toolAllowed(tool, policies[server]);
-          if (!verdict.allowed) {
-            skipped.push({ server, tool: tool.name, reason: verdict.reason });
-            continue;
-          }
-          const name = `${server}__${tool.name}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, MAX_NAME);
-          tools.push({
-            name,
-            description: `[${server}] ${tool.description ?? tool.name}`,
-            inputSchema: { ...tool.inputSchema, type: 'object' },
-            async run(input) {
-              const result = await client.callTool(
-                { name: tool.name, arguments: input },
-                undefined,
-                { timeout: timeoutMs },
-              );
-              const text = toText(result.content);
-              if (result.isError) throw new Error(text || `${tool.name} failed`);
-              return text;
-            },
-          });
-        }
-        cursor = page.nextCursor;
-      } while (cursor);
+      const listed = await listClientTools(client, {
+        policy: policies[server],
+        timeoutMs,
+        rename: (name) => `${server}__${name}`,
+        describe: (text) => `[${server}] ${text}`,
+      });
+      tools.push(...listed.tools);
+      skipped.push(...listed.skipped.map((s) => ({ server, ...s })));
     } catch (error) {
       failed.push({ server, error: error instanceof Error ? error.message : String(error) });
       await client.close().catch(() => undefined);

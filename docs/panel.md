@@ -2,7 +2,8 @@
 
 `apps/panel` is a read-only web view of what Peregrine knows. It has no forms that change
 anything: projects, people, owners and rules change only through a pull request to the
-configuration repository, which is deployed on merge.
+configuration repository, which is deployed on merge. The chat's conversations are the one
+thing people create here; the central service stores them, not the panel.
 
 | Page              | What it shows                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------ |
@@ -10,6 +11,7 @@ configuration repository, which is deployed on merge.
 | `/projects/<id>`  | Servers with agent status and last reading, open incidents, vulnerabilities and inventory  |
 | `/incidents`      | Incidents, filtered by status (unresolved, resolved, all) and by project                   |
 | `/incidents/<id>` | Details, the Jira issue, the latest AI analysis and the timeline                           |
+| `/chat`           | A chat with the AI about the projects, when it is turned on (see [chat.md](chat.md))       |
 | `/config`         | The running configuration commit and the history of deployments with what each one changed |
 
 ## Signing in
@@ -52,6 +54,7 @@ docker build --target panel -t peregrine-panel .
 | Variable              | Default        | Meaning                                                                                                |
 | --------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `PANEL_DATABASE_URL`  | `DATABASE_URL` | PostgreSQL connection. The panel only runs `SELECT`, so use a role without write privileges.           |
+| `PEREGRINE_API_URL`   | not set        | Address of the central service, for the [chat](chat.md). Without it there is no chat.                  |
 | `PANEL_COOKIE_SECURE` | `true`         | Session cookies are sent over HTTPS only. Set `false` only for plain HTTP on a local, trusted network. |
 | `PORT`                | `3001`         | Port the panel listens on                                                                              |
 

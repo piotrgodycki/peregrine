@@ -53,6 +53,20 @@ const aiSettings = z.strictObject({
   /** Tool calls per analysis. */
   maxToolCalls: z.number().int().min(0).max(50).default(10),
   pricing: modelPricing.optional(),
+  /** The chat in the web panel. Without this section the panel has no chat. */
+  chat: z
+    .strictObject({
+      effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('low'),
+      /** An answer stops once it has cost this much. */
+      perAnswerUsd: usd.default(0.5),
+      /** No answer starts once the month's chats have cost this much; separate from `budget`. */
+      monthlyUsd: usd.default(20),
+      /** Tool calls per answer. */
+      maxToolCalls: z.number().int().min(1).max(50).default(15),
+      /** Conversations are deleted this many days after their last message. */
+      retentionDays: z.number().int().min(1).max(365).default(30),
+    })
+    .optional(),
 });
 
 /** `peregrine.yaml`: settings shared by every project. */

@@ -146,6 +146,9 @@ node packages/cli/dist/main.js ai usage
 
 See [docs/ai.md](docs/ai.md) for the settings, masking, tool rules and budgets.
 
+People can also ask about their projects in plain language in the web panel's
+[chat](docs/chat.md).
+
 Peregrine is also an MCP server. One command connects Claude Code in a project's
 repository to Peregrine and to the project's own MCP servers, so a fix starts from the
 incident, its logs, its analysis and the project's skills:

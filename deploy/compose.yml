@@ -38,6 +38,7 @@ services:
     restart: unless-stopped
     environment:
       PANEL_DATABASE_URL: postgresql://peregrine_panel:${PANEL_DB_PASSWORD:?set PANEL_DB_PASSWORD in .env}@postgres:5432/peregrine
+      PEREGRINE_API_URL: http://api:3000
       PANEL_COOKIE_SECURE: ${PANEL_COOKIE_SECURE:-true}
     ports:
       - '127.0.0.1:3001:3001'

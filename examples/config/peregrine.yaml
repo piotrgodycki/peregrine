@@ -38,6 +38,11 @@ ai:
     perIncidentUsd: 1
     monthlyUsd: 50
   maxToolCalls: 10
+  # The chat in the web panel, with a budget of its own.
+  chat:
+    effort: low
+    monthlyUsd: 20
+    retentionDays: 30
 
 # A monthly report on the 1st, by email and in Teams: incidents, reaction times, outdated versions, costs.
 reports:

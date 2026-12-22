@@ -6,6 +6,7 @@ import type { LoadedConfig } from '@peregrine/config';
 import {
   acknowledgeIncident,
   type Executor,
+  findComponents,
   getIncident,
   getJiraIssue,
   getLatestAnalysis,
@@ -14,6 +15,7 @@ import {
   listFindings,
   listIncidents,
   listInventory,
+  listProjectSummaries,
   listServers,
   logsAroundIncident,
 } from '@peregrine/db';
@@ -25,6 +27,8 @@ export interface McpContext {
   /** The person whose token opened the session. */
   person: { personId: string; name: string };
   mask: MaskOptions;
+  /** Leaves other projects out of every tool. Default: all projects. */
+  projectIds?: string[];
   version: string;
 }
 
@@ -57,12 +61,26 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
     content: [{ type: 'text' as const, text: message }],
     isError: true,
   });
-  const projectOf = (id: string) => config.projects.find((p) => p.id === id);
+  const scope = context.projectIds;
+  const projects = config.projects.filter((p) => !scope || scope.includes(p.id));
+  const projectOf = (id: string) => projects.find((p) => p.id === id);
+  const inScope = (row: { projectId: string }) => !scope || scope.includes(row.projectId);
   const unknownProject = (id: string) =>
-    failure(
-      `There is no project "${id}". Projects: ${config.projects.map((p) => p.id).join(', ')}.`,
-    );
+    failure(`There is no project "${id}". Projects: ${projects.map((p) => p.id).join(', ')}.`);
   const readOnly = { readOnlyHint: true, openWorldHint: false };
+
+  server.registerTool(
+    'list_projects',
+    {
+      title: 'List projects',
+      description:
+        'Every project with the names of its owners by role, how many of its servers report and how many incidents are open by severity.',
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () =>
+      result((await listProjectSummaries(db)).filter((p) => inScope({ projectId: p.id }))),
+  );
 
   server.registerTool(
     'list_incidents',
@@ -86,6 +104,7 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
         status === 'all' ? [...STATUSES] : status ? [status] : ['open', 'acknowledged'];
       const rows = await listIncidents(db, {
         ...(project ? { projectId: project } : {}),
+        ...(scope ? { projectIds: scope } : {}),
         statuses,
         limit: limit ?? 50,
       });
@@ -116,7 +135,7 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
     },
     async ({ id }) => {
       const found = await getIncident(db, id);
-      if (!found) return failure(`There is no incident ${id}.`);
+      if (!found || !inScope(found.incident)) return failure(`There is no incident ${id}.`);
       const [jira, ai, readings] = await Promise.all([
         getJiraIssue(db, id),
         getLatestAnalysis(db, id),
@@ -246,6 +265,78 @@ export function createPeregrineMcpServer(context: McpContext): McpServer {
             summary: f.summary,
             fixedVersions: f.fixedVersions,
           })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'list_vulnerabilities',
+    {
+      title: 'List vulnerabilities',
+      description:
+        'Open vulnerability findings, most severe first: which component, where it runs, the advisory and the versions that fix it.',
+      inputSchema: {
+        project: z.string().optional().describe('only this project id'),
+        minSeverity: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+        limit: z.number().int().min(1).max(200).optional().describe('default: 50'),
+      },
+      annotations: readOnly,
+    },
+    async ({ project, minSeverity, limit }) => {
+      if (project && !projectOf(project)) return unknownProject(project);
+      const rows = (
+        await listFindings(db, {
+          ...(project ? { projectId: project } : {}),
+          ...(minSeverity ? { minSeverity } : {}),
+        })
+      ).filter(inScope);
+      return result({
+        total: rows.length,
+        findings: rows.slice(0, limit ?? 50).map((f) => ({
+          project: f.projectId,
+          server: f.serverId,
+          component: f.name,
+          version: f.version,
+          fixedVersions: f.fixedVersions,
+          severity: f.severity,
+          advisory: f.advisoryId,
+          summary: f.summary,
+          firstFoundAt: f.firstFoundAt,
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'find_component',
+    {
+      title: 'Find a component',
+      description:
+        'Where a package, runtime or service runs across projects and in which version, lowest version first.',
+      inputSchema: {
+        name: z.string().min(1).describe('exact name, such as next or openssl'),
+        below: z.string().optional().describe('only versions below this one'),
+        atLeast: z.string().optional().describe('only this version or later'),
+      },
+      annotations: readOnly,
+    },
+    async ({ name, below, atLeast }) => {
+      const rows = (
+        await findComponents(db, {
+          name,
+          ...(below ? { below } : {}),
+          ...(atLeast ? { atLeast } : {}),
+        })
+      ).filter(inScope);
+      return result({
+        total: rows.length,
+        components: rows.slice(0, 100).map((c) => ({
+          project: c.projectId,
+          server: c.serverId,
+          name: c.name,
+          version: c.version,
+          location: c.location,
+        })),
       });
     },
   );

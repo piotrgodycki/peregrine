@@ -9,7 +9,13 @@ import {
   type Pricing,
   type TokenUsage,
 } from './pricing.js';
-import type { AiProvider, AnalysisOutcome, AnalysisRequest } from './provider.js';
+import type {
+  AiProvider,
+  AnalysisOutcome,
+  AnalysisRequest,
+  ChatOutcome,
+  ChatRequest,
+} from './provider.js';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -79,12 +85,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions): AiProvider
       for await (const message of runner) {
         last = message;
         model = message.model;
-        const turn: TokenUsage = {
-          inputTokens: message.usage.input_tokens,
-          outputTokens: message.usage.output_tokens,
-          cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
-          cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-        };
+        const turn = usageOf(message);
         usage = addUsage(usage, turn);
         cost += costUsd(turn, pricingFor(message.model));
         if (cost >= request.maxCostUsd && message.stop_reason === 'tool_use') {
@@ -117,6 +118,115 @@ export function createClaudeProvider(options: ClaudeProviderOptions): AiProvider
       }
       return { stop: 'done', analysis: parsed.data, model, usage, costUsd: cost };
     },
+
+    async chat(request: ChatRequest): Promise<ChatOutcome> {
+      let usage: TokenUsage = NO_USAGE;
+      let cost = 0;
+      let model = options.model;
+      // The turn being written: a stopped or broken turn never reports its final usage.
+      let open: { usage: TokenUsage; characters: number } | undefined;
+      const count = (turn: TokenUsage) => {
+        usage = addUsage(usage, turn);
+        cost += costUsd(turn, pricingFor(model));
+      };
+      const end = (stop: ChatOutcome['stop'], detail?: string): ChatOutcome => {
+        if (open) {
+          const written = Math.ceil(open.characters / CHARACTERS_PER_TOKEN);
+          count({
+            ...open.usage,
+            outputTokens: Math.max(open.usage.outputTokens, written),
+          });
+          open = undefined;
+        }
+        return { stop, model, usage, costUsd: cost, ...(detail ? { detail } : {}) };
+      };
+
+      let wrote = false;
+      let pendingBreak = false;
+      const write = (text: string) => {
+        if (!text) return;
+        // Text of separate blocks, such as before and after a tool call, reads as paragraphs.
+        request.onText(pendingBreak ? `\n\n${text}` : text);
+        pendingBreak = false;
+        wrote = true;
+      };
+
+      try {
+        const runner = client.beta.messages.toolRunner(
+          {
+            model: options.model,
+            max_tokens: 16_000,
+            max_iterations: options.maxTurns ?? 25,
+            stream: true,
+            thread: false,
+            betas: ['server-side-fallback-2026-07-01'],
+            fallbacks: 'default',
+            // Caches the growing conversation between tool calls and questions.
+            cache_control: { type: 'ephemeral' },
+            system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+            messages: request.messages.map((m) => ({ role: m.role, content: m.text })),
+            output_config: { effort: request.effort },
+            tools: request.tools.map((tool) =>
+              betaTool({
+                name: tool.name,
+                description: tool.description,
+                inputSchema: tool.inputSchema,
+                run: (input) => tool.run(input),
+              }),
+            ),
+          },
+          { signal: request.signal },
+        );
+
+        for await (const stream of runner) {
+          for await (const event of stream) {
+            if (event.type === 'message_start') {
+              model = event.message.model;
+              open = { usage: usageOf(event.message), characters: 0 };
+            } else if (event.type === 'content_block_start') {
+              if (event.content_block.type === 'text') {
+                pendingBreak = wrote;
+                write(event.content_block.text);
+              }
+            } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+              if (open) open.characters += event.delta.text.length;
+              write(event.delta.text);
+            }
+          }
+          const message = await stream.finalMessage();
+          model = message.model;
+          open = undefined;
+          count(usageOf(message));
+
+          const wantsTools = message.content.some((b) => b.type === 'tool_use');
+          if (message.stop_reason === 'refusal') return end('refusal');
+          if (message.stop_reason === 'max_tokens') return end('length');
+          if (message.stop_reason !== 'tool_use') {
+            // Any other stop can leave a tool call cut off; leaving the loop keeps it from running.
+            return wantsTools && message.stop_reason !== 'end_turn'
+              ? end('failed', `stopped with ${message.stop_reason ?? 'no reason'}`)
+              : end('done');
+          }
+          if (cost >= request.maxCostUsd) return end('budget');
+        }
+        return end('failed', 'the tool-use turns ran out');
+      } catch (error) {
+        if (request.signal.aborted) return end('stopped');
+        return end('failed', error instanceof Error ? error.message : String(error));
+      }
+    },
+  };
+}
+
+/** A rough size of a token, only for turns that ended before the API reported their usage. */
+const CHARACTERS_PER_TOKEN = 3;
+
+function usageOf(message: Anthropic.Beta.Messages.BetaMessage): TokenUsage {
+  return {
+    inputTokens: message.usage.input_tokens,
+    outputTokens: message.usage.output_tokens,
+    cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+    cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
   };
 }
 

@@ -133,11 +133,14 @@ describe('Peregrine MCP server', () => {
     const { tools } = await mcp.listTools();
 
     expect(tools.map((t) => [t.name, t.annotations?.readOnlyHint])).toEqual([
+      ['list_projects', true],
       ['list_incidents', true],
       ['get_incident', true],
       ['get_project', true],
       ['get_skill', true],
       ['get_inventory', true],
+      ['list_vulnerabilities', true],
+      ['find_component', true],
       ['acknowledge_incident', false],
     ]);
   });
