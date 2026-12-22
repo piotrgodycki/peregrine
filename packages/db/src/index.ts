@@ -130,6 +130,14 @@ export {
   verifyPersonToken,
 } from './person-tokens.js';
 export {
+  createAuthorizationCode,
+  exchangeAuthorizationCode,
+  OAuthGrantError,
+  type OAuthTokens,
+  refreshOAuthTokens,
+  verifyOAuthAccessToken,
+} from './oauth.js';
+export {
   buildMonthlyReport,
   type Durations,
   type IncidentStats,

@@ -580,6 +580,49 @@ export const personTokens = pgTable(
 );
 
 /**
+ * Connections of AI apps (Claude, ChatGPT and others) to the MCP server, each allowed by a
+ * person who signed in with their person token. A connection works as long as that token.
+ */
+export const oauthGrants = pgTable(
+  'oauth_grants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    personTokenId: uuid('person_token_id')
+      .notNull()
+      .references(() => personTokens.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    redirectUri: text('redirect_uri').notNull(),
+    /** PKCE S256 challenge the authorization code is exchanged against. */
+    codeChallenge: text('code_challenge').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('oauth_grants_person_token_idx').on(t.personTokenId)],
+);
+
+/** Codes and tokens of a connection. Only SHA-256 hashes are stored. */
+export const oauthTokens = pgTable(
+  'oauth_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    grantId: uuid('grant_id')
+      .notNull()
+      .references(() => oauthGrants.id, { onDelete: 'cascade' }),
+    /** `code`, `access` or `refresh`. */
+    kind: text('kind').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    /** Null for a refresh token that was not used yet: those do not expire. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    /** When a code or refresh token was exchanged. Kept a while to notice stolen ones. */
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('oauth_tokens_token_hash_idx').on(t.tokenHash),
+    index('oauth_tokens_grant_idx').on(t.grantId),
+    index('oauth_tokens_expires_idx').on(t.expiresAt),
+  ],
+);
+
+/**
  * Conversations with the AI in the web panel. Each belongs to one person, is shown only to
  * them and is deleted some days after its last message.
  */

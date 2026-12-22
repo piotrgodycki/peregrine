@@ -37,6 +37,24 @@ describe('loadEnv', () => {
     );
   });
 
+  it('takes the public address as an https origin', () => {
+    const publicUrl = (PUBLIC_URL: string) => loadEnv({ ...valid, PUBLIC_URL }).PUBLIC_URL;
+    expect(loadEnv(valid).PUBLIC_URL).toBeUndefined();
+    expect(publicUrl('https://Peregrine.example.com/')).toBe('https://peregrine.example.com');
+    expect(publicUrl('http://localhost:3000')).toBe('http://localhost:3000');
+    expect(() => publicUrl('http://peregrine.example.com')).toThrow(/PUBLIC_URL: must use https/);
+    expect(() => publicUrl('https://example.com/mcp')).toThrow(/only the scheme and host/);
+  });
+
+  it('reads more return addresses for AI apps', () => {
+    const OAUTH_REDIRECT_URIS = 'https://ai.example.com/cb, cursor://mcp/callback';
+    expect(loadEnv({ ...valid, OAUTH_REDIRECT_URIS }).OAUTH_REDIRECT_URIS).toEqual([
+      'https://ai.example.com/cb',
+      'cursor://mcp/callback',
+    ]);
+    expect(loadEnv(valid).OAUTH_REDIRECT_URIS).toEqual([]);
+  });
+
   it('names every invalid variable', () => {
     try {
       loadEnv({ PORT: 'not-a-port', REDIS_URL: 'http://localhost' });

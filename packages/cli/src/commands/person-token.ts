@@ -23,12 +23,13 @@ export async function personTokenCreateCommand(
     return {
       ok: true,
       output: [
-        `MCP token for ${personId}:`,
+        `Person token for ${personId}:`,
         '',
         `  ${issued.token}`,
         '',
-        'Give it to them now; it cannot be shown again. They keep it in PEREGRINE_MCP_TOKEN,',
-        'which `peregrine dev setup` refers to in .mcp.json.',
+        'Give it to them now; it cannot be shown again. They sign in with it to the web panel',
+        'and when they connect an AI app such as Claude or ChatGPT. For `peregrine dev setup`',
+        'they keep it in PEREGRINE_MCP_TOKEN, which .mcp.json refers to.',
       ].join('\n'),
     };
   });

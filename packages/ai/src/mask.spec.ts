@@ -69,6 +69,7 @@ describe('maskText', () => {
     // Assembled here, so secret scanners do not take them for real tokens.
     for (const token of [
       `pgp_${filler.slice(0, 43)}`,
+      `pgo_${filler.slice(0, 43)}`,
       `pgr_${filler.slice(0, 42)}-`,
       `npm_${filler.slice(0, 36)}`,
       ['sk', 'live', filler.slice(0, 24)].join('_'),

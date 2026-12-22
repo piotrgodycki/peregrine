@@ -11,6 +11,7 @@ import { JiraWebhookModule } from './jira/jira-webhook.module.js';
 import { IngestModule } from './ingest/ingest.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { McpModule } from './mcp/mcp.module.js';
+import { OAuthModule } from './oauth/oauth.module.js';
 import type { Runtime } from './runtime/prepare.js';
 import {
   AI_PROVIDER,
@@ -36,6 +37,7 @@ export class AppModule {
         InventoryModule,
         JiraWebhookModule,
         McpModule,
+        OAuthModule,
         VulnerabilitiesModule,
       ],
       controllers: [HealthController],

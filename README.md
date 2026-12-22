@@ -11,8 +11,8 @@ each incident to the person who owns the project.
 > simulator, the inventory with events derived from readings, vulnerability
 > findings from OSV, incidents opened by rules, Slack, Discord and email notifications to the
 > owners, Jira issues that follow each incident, AI analysis of incidents with the project's
-> context, skills and read-only MCP tools, an MCP server for Claude Code, a monthly report
-> and a read-only web panel.
+> context, skills and read-only MCP tools, an MCP server for Claude, ChatGPT and other AI
+> apps, a monthly report and a read-only web panel.
 
 ## How it works
 
@@ -149,16 +149,17 @@ See [docs/ai.md](docs/ai.md) for the settings, masking, tool rules and budgets.
 People can also ask about their projects in plain language in the web panel's
 [chat](docs/chat.md).
 
-Peregrine is also an MCP server. One command connects Claude Code in a project's
-repository to Peregrine and to the project's own MCP servers, so a fix starts from the
-incident, its logs, its analysis and the project's skills:
+Peregrine is also an MCP server. People add it to Claude, ChatGPT, Codex or GitHub Copilot
+and ask about their projects there, on their own subscriptions. One command connects
+Claude Code in a project's repository to Peregrine and to the project's own MCP servers, so
+a fix starts from the incident, its logs, its analysis and the project's skills:
 
 ```sh
 node packages/cli/dist/main.js person token create anna
 node packages/cli/dist/main.js dev setup shop-frontend --config examples/config --url http://localhost:3000 --skills
 ```
 
-See [docs/mcp.md](docs/mcp.md) for the tools, tokens and setup.
+See [docs/mcp.md](docs/mcp.md) for the tools, tokens and the setup of each app.
 
 On the 1st of each month the people in `reports.recipients` get a report by email:
 incidents and reaction times per project, open vulnerabilities, outdated versions and
