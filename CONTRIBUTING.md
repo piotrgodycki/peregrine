@@ -29,7 +29,7 @@ and in [docs/](docs).
 
 1. Create a branch from `main` named `feature/<KEY>-<issue>-<short-description>` or
    `bugfix/<KEY>-<issue>-<short-description>`, for example
-   `feature/PEREGRINE-42-teams-channel`.
+   `feature/PEREGRINE-42-discord-channel`.
 2. Write tests with the change. Database code is tested on PGlite, so tests need no
    running Postgres; only the job tests need Redis on `localhost:6379`.
 3. Commit in small steps with [Conventional Commits](https://www.conventionalcommits.org)

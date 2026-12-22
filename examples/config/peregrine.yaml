@@ -44,11 +44,11 @@ ai:
     monthlyUsd: 20
     retentionDays: 30
 
-# A monthly report on the 1st, by email and in Teams: incidents, reaction times, outdated versions, costs.
+# A monthly report on the 1st, by email and in Discord: incidents, reaction times, outdated versions, costs.
 reports:
   recipients:
     - anna
     - tomasz
-  # The report also goes to this Teams channel (a Workflows webhook).
-  teams:
-    webhook: ${secret:TEAMS_WEBHOOK_REPORTS}
+  # The report also goes to this Discord channel (a channel webhook).
+  discord:
+    webhook: ${secret:DISCORD_WEBHOOK_REPORTS}

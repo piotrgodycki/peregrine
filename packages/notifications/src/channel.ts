@@ -7,7 +7,7 @@ export interface OutgoingMessage {
 }
 
 /**
- * Carries messages to people: email, Slack and Teams share it, so routing and the outbox
+ * Carries messages to people: email, Slack and Discord share it, so routing and the outbox
  * are the same for each.
  */
 export interface Channel {

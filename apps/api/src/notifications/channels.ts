@@ -2,16 +2,16 @@ import type { LoggerService } from '@nestjs/common';
 import type { LoadedConfig } from '@peregrine/config';
 import {
   type Channel,
+  createDiscordChannel,
   createEmailChannel,
   createSlackChannel,
-  createTeamsChannel,
 } from '@peregrine/notifications';
 import { resolveSecret } from '../runtime/secrets.js';
 
 /**
  * Channels from the configuration, by the name the outbox uses: `email` from
- * peregrine.yaml, `slack:<project>` and `teams:<project>` for each project with a Slack or
- * Teams webhook, and `teams:reports` for the monthly report. A channel whose secret is
+ * peregrine.yaml, `slack:<project>` and `discord:<project>` for each project with a Slack
+ * or Discord webhook, and `discord:reports` for the monthly report. A channel whose secret is
  * missing is left out and logged; its messages retry, then fail.
  */
 export function createChannels(
@@ -45,24 +45,24 @@ export function createChannels(
   };
 
   for (const project of config.projects) {
-    const { slack, teams } = project.project.notifications;
+    const { slack, discord } = project.project.notifications;
     if (slack) {
       const name = `slack:${project.id}`;
       const webhookUrl = webhook(name, slack.webhook);
       if (webhookUrl) channels.set(name, createSlackChannel({ name, webhookUrl }));
     }
-    if (teams) {
-      const name = `teams:${project.id}`;
-      const webhookUrl = webhook(name, teams.webhook);
-      if (webhookUrl) channels.set(name, createTeamsChannel({ name, webhookUrl }));
+    if (discord) {
+      const name = `discord:${project.id}`;
+      const webhookUrl = webhook(name, discord.webhook);
+      if (webhookUrl) channels.set(name, createDiscordChannel({ name, webhookUrl }));
     }
   }
 
-  const reportsTeams = config.peregrine.reports?.teams;
-  if (reportsTeams) {
-    const name = 'teams:reports';
-    const webhookUrl = webhook(name, reportsTeams.webhook);
-    if (webhookUrl) channels.set(name, createTeamsChannel({ name, webhookUrl }));
+  const reportsDiscord = config.peregrine.reports?.discord;
+  if (reportsDiscord) {
+    const name = 'discord:reports';
+    const webhookUrl = webhook(name, reportsDiscord.webhook);
+    if (webhookUrl) channels.set(name, createDiscordChannel({ name, webhookUrl }));
   }
   return channels;
 }

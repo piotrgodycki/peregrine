@@ -168,13 +168,13 @@ describe('the report email', () => {
 });
 
 describe('queueMonthlyReport', () => {
-  it("queues last month's report once, early in the month, by email and to Teams", async () => {
+  it("queues last month's report once, early in the month, by email and to Discord", async () => {
     expect(await queueMonthlyReport(db, config, at('2027-01-05T00:00:00Z'))).toBeUndefined();
     expect(await queueMonthlyReport(db, config, at('2027-01-01T00:01:00Z'))).toBe('2026-12');
     expect(await queueMonthlyReport(db, config, at('2027-01-01T00:02:00Z'))).toBeUndefined();
 
     expect(await listNotifications(db)).toMatchObject([
-      { kind: 'report', reportMonth: '2026-12', channel: 'teams:reports', recipients: [] },
+      { kind: 'report', reportMonth: '2026-12', channel: 'discord:reports', recipients: [] },
       {
         kind: 'report',
         reportMonth: '2026-12',
@@ -194,8 +194,8 @@ describe('queueMonthlyReport', () => {
     await queueMonthlyReport(db, { ...config, peregrine }, at('2027-01-01T00:01:00Z'));
     expect(await queueMonthlyReport(db, config, at('2027-01-02T00:00:00Z'))).toBe('2026-12');
     expect((await listNotifications(db)).map((n) => n.channel).sort()).toEqual([
+      'discord:reports',
       'email',
-      'teams:reports',
     ]);
   });
 

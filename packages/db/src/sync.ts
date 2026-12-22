@@ -60,7 +60,6 @@ function desiredState(config: LoadedConfig): State {
       name: person.name,
       email: person.email,
       jiraAccountId: person.jira?.accountId ?? null,
-      teamsUpn: person.teams?.upn ?? null,
       access: person.access,
     });
   }
@@ -110,7 +109,6 @@ async function currentState(db: Executor) {
             name: p.name,
             email: p.email,
             jiraAccountId: p.jiraAccountId,
-            teamsUpn: p.teamsUpn,
             access: p.access,
           },
           p.archivedAt,
@@ -239,7 +237,6 @@ export async function applySync(
         name: fields.name as string,
         email: fields.email as string,
         jiraAccountId: fields.jiraAccountId as string | null,
-        teamsUpn: fields.teamsUpn as string | null,
         access: fields.access as string,
         updatedAt: now,
         archivedAt: null,

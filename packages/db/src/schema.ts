@@ -36,7 +36,6 @@ export const people = pgTable('people', {
   name: text('name').notNull(),
   email: text('email').notNull(),
   jiraAccountId: text('jira_account_id'),
-  teamsUpn: text('teams_upn'),
   /** `all` projects, or only the `assigned` ones: those the person owns or views. */
   access: text('access').notNull().default('assigned'),
   ...timestamps,

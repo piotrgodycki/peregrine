@@ -22,13 +22,10 @@ const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
 const EXAMPLE = new URL('../../../examples/config', import.meta.url).pathname;
 const silent = { log() {}, warn() {}, error() {} };
 
-interface TeamsBody {
-  attachments: {
-    content: {
-      msteams: { entities: { text: string; mentioned: { id: string } }[] };
-      body: { text?: string; inlines?: { text: string }[] }[];
-    };
-  }[];
+interface DiscordBody {
+  content: string;
+  allowed_mentions: { parse: string[]; users: string[] };
+  embeds: { description: string; color: number }[];
 }
 
 interface Mail {
@@ -50,7 +47,7 @@ describe('notifications', () => {
   const prefix = `peregrine-test-${process.pid}-${Date.now()}`;
   const mails: Mail[] = [];
   const slackPosts: { path: string; body: { text: string } }[] = [];
-  const teamsPosts: { path: string; body: TeamsBody }[] = [];
+  const discordPosts: { path: string; body: DiscordBody }[] = [];
   let smtp: SMTPServer;
   let slack: Server;
   let app: NestFastifyApplication;
@@ -84,16 +81,16 @@ describe('notifications', () => {
     // The example's SMTP password is ${secret:SMTP_PASSWORD}.
     process.env.SMTP_PASSWORD = 'from-the-environment';
 
-    // A stand-in for Slack's incoming webhook, which answers `ok`, and for a Teams
-    // Workflows webhook, which answers 202 Accepted.
+    // A stand-in for Slack's incoming webhook, which answers `ok`, and for a Discord
+    // channel webhook, which answers 204 No Content.
     slack = createServer((request, response) => {
       let body = '';
       request.on('data', (chunk: Buffer) => (body += chunk.toString()));
       request.on('end', () => {
         const path = request.url ?? '';
-        if (path.startsWith('/workflows/')) {
-          teamsPosts.push({ path, body: JSON.parse(body) as TeamsBody });
-          response.statusCode = 202;
+        if (path.startsWith('/api/webhooks/')) {
+          discordPosts.push({ path, body: JSON.parse(body) as DiscordBody });
+          response.statusCode = 204;
           response.end();
           return;
         }
@@ -105,8 +102,8 @@ describe('notifications', () => {
     const slackPort = (slack.address() as AddressInfo).port;
     // shop-frontend's webhook is ${secret:SLACK_WEBHOOK_SHOP}.
     process.env.SLACK_WEBHOOK_SHOP = `http://127.0.0.1:${slackPort}/services/T0/B0/shop`;
-    process.env.TEAMS_WEBHOOK_SHOP = `http://127.0.0.1:${slackPort}/workflows/shop`;
-    process.env.TEAMS_WEBHOOK_REPORTS = `http://127.0.0.1:${slackPort}/workflows/reports`;
+    process.env.DISCORD_WEBHOOK_SHOP = `http://127.0.0.1:${slackPort}/api/webhooks/1/shop`;
+    process.env.DISCORD_WEBHOOK_REPORTS = `http://127.0.0.1:${slackPort}/api/webhooks/2/reports`;
 
     const env = loadEnv({
       NODE_ENV: 'test',
@@ -161,11 +158,11 @@ describe('notifications', () => {
     );
     delete process.env.SMTP_PASSWORD;
     delete process.env.SLACK_WEBHOOK_SHOP;
-    delete process.env.TEAMS_WEBHOOK_SHOP;
-    delete process.env.TEAMS_WEBHOOK_REPORTS;
+    delete process.env.DISCORD_WEBHOOK_SHOP;
+    delete process.env.DISCORD_WEBHOOK_REPORTS;
   });
 
-  it('emails the owner in the rule’s role and mentions them in Slack and Teams when a watched process stays down', async () => {
+  it('emails the owner in the rule’s role and mentions them in Slack and Discord when a watched process stays down', async () => {
     const { token } = await createAgentToken(db, 'shop-frontend', 'web-2');
     const sim = new Simulation({
       profile: 'node',
@@ -191,20 +188,20 @@ describe('notifications', () => {
       (rows) => rows.length > 2,
     );
     expect(sent.map((n) => [n.kind, n.channel, n.recipients]).sort()).toEqual([
+      ['opened', 'discord:shop-frontend', ['<@80351110224678913>']],
       ['opened', 'email', ['tomasz@example.com']],
       ['opened', 'slack:shop-frontend', ['<@U04TOMASZ01>']],
-      ['opened', 'teams:shop-frontend', ['Tomasz Kowalski <tomasz@example.com>']],
     ]);
-    expect(teamsPosts).toHaveLength(1);
-    const card = teamsPosts[0]?.body.attachments[0]?.content;
-    expect(teamsPosts[0]?.path).toBe('/workflows/shop');
-    expect(card?.msteams.entities).toMatchObject([
-      { text: '<at>Tomasz Kowalski</at>', mentioned: { id: 'tomasz@example.com' } },
+    expect(discordPosts).toMatchObject([
+      {
+        path: '/api/webhooks/1/shop',
+        body: {
+          content:
+            '<@80351110224678913>\n**[CRITICAL] shop-frontend: checkout-worker is failed on web-2**',
+          allowed_mentions: { parse: [], users: ['80351110224678913'] },
+        },
+      },
     ]);
-    expect(card?.body[0]?.text).toBe('<at>Tomasz Kowalski</at>');
-    expect(card?.body[1]?.inlines?.[0]?.text).toBe(
-      '[CRITICAL] shop-frontend: checkout-worker is failed on web-2',
-    );
     expect(slackPosts).toMatchObject([
       {
         path: '/services/T0/B0/shop',
@@ -222,14 +219,15 @@ describe('notifications', () => {
     );
   });
 
-  it("emails last month's report to the recipients on the 1st and posts it to Teams", async () => {
+  it("emails last month's report to the recipients on the 1st and posts it to Discord", async () => {
     mails.length = 0;
-    teamsPosts.length = 0;
+    discordPosts.length = 0;
     await app.get(NotificationDispatcher).deliver(new Date('2027-01-01T06:00:00Z'));
 
-    expect(teamsPosts.map((p) => p.path)).toEqual(['/workflows/reports']);
-    expect(teamsPosts[0]?.body.attachments[0]?.content.body[0]?.inlines?.[0]?.text).toBe(
-      'Monthly report: December 2026',
+    expect(discordPosts.map((p) => p.path)).toEqual(['/api/webhooks/2/reports']);
+    expect(discordPosts[0]?.body.content).toBe('**Monthly report: December 2026**');
+    expect(discordPosts[0]?.body.embeds[0]?.description).toContain(
+      'Peregrine monthly report: December 2026',
     );
 
     expect(mails).toHaveLength(1);

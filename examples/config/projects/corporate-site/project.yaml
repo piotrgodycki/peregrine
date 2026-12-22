@@ -24,5 +24,5 @@ viewers: [anna]
 notifications:
   email:
     cc: [aem-team@example.com]
-  teams:
-    webhook: ${secret:TEAMS_WEBHOOK_CORPORATE}
+  discord:
+    webhook: ${secret:DISCORD_WEBHOOK_CORPORATE}

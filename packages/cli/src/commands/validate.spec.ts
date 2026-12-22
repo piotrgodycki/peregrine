@@ -53,7 +53,7 @@ describe('peregrine config validate', () => {
     );
 
     expect(ok).toBe(false);
-    expect(output).toContain('secret TEAMS_WEBHOOK_SHOP is not set');
+    expect(output).toContain('secret DISCORD_WEBHOOK_SHOP is not set');
     expect(output).toContain('secret GITHUB_MCP_TOKEN is not set');
   });
 
@@ -61,7 +61,10 @@ describe('peregrine config validate', () => {
     const people = join(root, 'people.yaml');
     await writeFile(
       people,
-      (await readFile(people, 'utf8')).replace('    teams:\n      upn: ola@example.com\n', ''),
+      (await readFile(people, 'utf8')).replace(
+        "    discord:\n      userId: '80351110224678914'\n",
+        '',
+      ),
     );
 
     expect((await validateCommand(root, {})).ok).toBe(true);

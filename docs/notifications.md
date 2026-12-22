@@ -1,7 +1,7 @@
 # Notifications
 
 When an incident opens, comes back, gets more severe or is resolved, Peregrine tells the
-people who own the project, in the project's Teams and Slack channels and by email.
+people who own the project, in the project's Slack and Discord channels and by email.
 
 ## Who is told
 
@@ -66,7 +66,7 @@ retried. Only a mail server on `localhost` may take a login without TLS.
 
 ## Email as a fallback
 
-A project with a Teams or Slack channel gets email only for incidents at or above
+A project with a Slack or Discord channel gets email only for incidents at or above
 `notifications.emailFallbackFrom` (default `critical`), so the inbox holds what must not be
 missed and the chat holds the rest. A project without a chat channel gets every message by
 email. A resolution goes to the channels that announced the problem.
@@ -77,53 +77,16 @@ notifications:
   emailFallbackFrom: critical
 ```
 
-| Project                | Severity | Teams / Slack | Email |
-| ---------------------- | -------- | ------------- | ----- |
-| with a chat channel    | high     | yes           | no    |
-| with a chat channel    | critical | yes           | yes   |
-| without a chat channel | high     | —             | yes   |
-
-## Teams
-
-A project with a Teams Workflows webhook gets each message in that channel as an
-Adaptive Card that @mentions the owners the rule notifies. In Teams, open the channel's
-**⋯ → Workflows**, pick **Post to a channel when a webhook request is received**, choose
-the team and channel, and copy the URL it shows. Store it as a secret: it lets anyone who
-has it post to the channel.
-
-```yaml
-# projects/shop-frontend/project.yaml
-notifications:
-  teams:
-    webhook: ${secret:TEAMS_WEBHOOK_SHOP}
-```
-
-```yaml
-# people.yaml
-people:
-  - id: tomasz
-    teams:
-      upn: tomasz@example.com # Microsoft Entra user principal name, usually the work email
-```
-
-An owner without `teams.upn` is named instead of mentioned, and
-`peregrine config validate` warns about it. The card shows the mentions, the headline in
-the severity's color (red for critical and high, yellow for medium and low, green when
-resolved) and the details as plain text.
-
-Whether a Workflows post can @mention people depends on the tenant: try it on a test
-channel first. If the mention shows as plain text, the card still arrives and names the
-owner.
-
-Without the webhook's secret in the environment the API logs that the channel is off, and
-its messages fail after the retries. When Teams answers that the request is malformed or
-the webhook is gone or not allowed (400, 401, 403, 404, 410, 413), the message fails at
-once; throttling (429) and server errors are retried.
+| Project                | Severity | Slack / Discord | Email |
+| ---------------------- | -------- | --------------- | ----- |
+| with a chat channel    | high     | yes             | no    |
+| with a chat channel    | critical | yes             | yes   |
+| without a chat channel | high     | —               | yes   |
 
 ## Slack
 
 A project with a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) gets
-each message in that channel too, with the same timing as Teams. Create the webhook in a
+each message in that channel, with the same timing as email. Create the webhook in a
 Slack app (Incoming Webhooks → Add New Webhook), pick the channel, and store the URL as a
 secret: it lets anyone who has it post to the channel.
 
@@ -158,6 +121,38 @@ Without the webhook's secret in the environment the API logs that the channel is
 its messages fail after the retries. When Slack answers that the webhook is gone, the
 channel is archived or posting is not allowed (`no_service`, `channel_is_archived`,
 `action_prohibited` and the like), the message fails at once: retrying cannot help.
+
+## Discord
+
+A project with a Discord channel webhook gets each message in that channel, like Slack. In
+Discord, open the channel's **Edit Channel → Integrations → Webhooks → New Webhook** and
+copy its URL. Store it as a secret: it lets anyone who has it post to the channel.
+
+```yaml
+# projects/shop-frontend/project.yaml
+notifications:
+  discord:
+    webhook: ${secret:DISCORD_WEBHOOK_SHOP}
+```
+
+```yaml
+# people.yaml
+people:
+  - id: tomasz
+    discord:
+      userId: '80351110224678913' # Developer Mode on, then the profile → Copy User ID
+```
+
+The message @mentions the owners the rule notifies; an owner without `discord.userId` is
+named instead, and `peregrine config validate` warns about it. Only those owners can be
+pinged: `@everyone` or a role in an incident's text stays plain text. The headline comes
+first, and the details follow in a code block in an embed whose color shows the severity
+(red for critical and high, amber for medium and low, green when resolved). Details longer
+than Discord's 4096 characters are cut.
+
+When Discord answers that the request is malformed or too large, or that the webhook is
+gone (400, 401, 403, 404, 413), the message fails at once; rate limits (429) and server
+errors are retried.
 
 ## Delivery
 

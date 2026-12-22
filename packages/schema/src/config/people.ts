@@ -12,12 +12,16 @@ export const person = z.strictObject({
   access: z.enum(['assigned', 'all']).default('assigned'),
   /** Atlassian account used as the Jira assignee. */
   jira: z.strictObject({ accountId: z.string().min(1) }).optional(),
-  /** Microsoft Entra user principal name, used for @mentions in Teams. */
-  teams: z.strictObject({ upn: z.email() }).optional(),
   /** Slack member ID (Profile → ⋮ → Copy member ID), used for @mentions in Slack. */
   slack: z
     .strictObject({
       userId: z.string().regex(/^[UW][A-Z0-9]{2,}$/, 'use the Slack member ID, e.g. U012AB3CD'),
+    })
+    .optional(),
+  /** Discord user ID (Developer Mode on, then the profile → Copy User ID), for @mentions in Discord. */
+  discord: z
+    .strictObject({
+      userId: z.string().regex(/^[0-9]{17,20}$/, 'use the Discord user ID, e.g. 80351110224678912'),
     })
     .optional(),
 });

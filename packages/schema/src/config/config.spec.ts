@@ -3,8 +3,8 @@ import { mcpFile, peregrineFile, projectFile, rulesFile, secretName, secretRef }
 
 describe('secret references', () => {
   it('accept only the ${secret:NAME} form', () => {
-    expect(secretRef.safeParse('${secret:TEAMS_WEBHOOK}').success).toBe(true);
-    expect(secretRef.safeParse('https://example.webhook.office.com/abc').success).toBe(false);
+    expect(secretRef.safeParse('${secret:DISCORD_WEBHOOK}').success).toBe(true);
+    expect(secretRef.safeParse('https://discord.com/api/webhooks/1/abc').success).toBe(false);
     expect(secretRef.safeParse('${secret:lowercase}').success).toBe(false);
   });
 
@@ -60,14 +60,14 @@ describe('peregrine.yaml', () => {
     ).toBe(false);
   });
 
-  it('sends the monthly report by email, to Teams or both, but somewhere', () => {
-    const teams = { webhook: '${secret:TEAMS_WEBHOOK_REPORTS}' };
-    expect(peregrineFile.safeParse({ ...minimal, reports: { teams } }).success).toBe(true);
+  it('sends the monthly report by email, to Discord or both, but somewhere', () => {
+    const discord = { webhook: '${secret:DISCORD_WEBHOOK_REPORTS}' };
+    expect(peregrineFile.safeParse({ ...minimal, reports: { discord } }).success).toBe(true);
     expect(
-      peregrineFile.safeParse({ ...minimal, reports: { recipients: ['anna'], teams } }).success,
+      peregrineFile.safeParse({ ...minimal, reports: { recipients: ['anna'], discord } }).success,
     ).toBe(true);
     expect(peregrineFile.safeParse({ ...minimal, reports: {} }).error?.issues[0]?.message).toBe(
-      'name recipients, a teams webhook or both',
+      'name recipients, a discord webhook or both',
     );
   });
 });

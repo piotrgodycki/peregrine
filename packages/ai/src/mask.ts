@@ -83,7 +83,12 @@ const RULES: Rule[] = [
     replacement: '$1[token]',
   },
   {
-    // Signed URLs, such as a Teams Workflows webhook: the signature is all it takes to use one.
+    kind: 'token',
+    pattern: /(\bdiscord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/)[A-Za-z0-9/_-]+/gi,
+    replacement: '$1[token]',
+  },
+  {
+    // Signed URLs: the signature is all it takes to use one.
     kind: 'token',
     pattern: /([?&]sig(?:nature)?=)[^\s&"'<>]+/gi,
     replacement: '$1[token]',

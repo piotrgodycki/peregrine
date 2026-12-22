@@ -23,7 +23,7 @@ describe('audienceFor', () => {
           name: 'Tomasz Kowalski',
           email: 'tomasz@example.com',
           slackUserId: 'U04TOMASZ01',
-          teamsUpn: 'tomasz@example.com',
+          discordUserId: '80351110224678913',
         },
       ],
       cc: [],

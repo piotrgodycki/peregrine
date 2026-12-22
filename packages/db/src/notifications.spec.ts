@@ -26,9 +26,9 @@ let db: PgliteDatabase<typeof schema>;
 let config: LoadedConfig;
 /** shop-frontend also posts to Slack. */
 let withSlack: LoadedConfig;
-/** shop-frontend also posts to Teams. */
-let withTeams: LoadedConfig;
-/** The example as it is: shop-frontend posts to Slack and Teams. */
+/** shop-frontend also posts to Discord. */
+let withDiscord: LoadedConfig;
+/** The example as it is: shop-frontend posts to Slack and Discord. */
 let example: LoadedConfig;
 let sequence = 0;
 
@@ -39,7 +39,7 @@ beforeEach(async () => {
   const loaded = await loadConfig(EXAMPLE);
   if (!loaded.config) throw new Error('example configuration is invalid');
   example = loaded.config;
-  const without = (channels: ('slack' | 'teams')[]): LoadedConfig => ({
+  const without = (channels: ('slack' | 'discord')[]): LoadedConfig => ({
     ...example,
     projects: example.projects.map((p) => ({
       ...p,
@@ -52,9 +52,9 @@ beforeEach(async () => {
       },
     })),
   });
-  config = without(['slack', 'teams']);
-  withSlack = without(['teams']);
-  withTeams = without(['slack']);
+  config = without(['slack', 'discord']);
+  withSlack = without(['discord']);
+  withDiscord = without(['slack']);
   await applySync(db, config);
 });
 
@@ -250,15 +250,15 @@ describe('Slack', () => {
   });
 });
 
-describe('Teams', () => {
-  it('posts to the project’s webhook with the owners’ names and UPNs, besides the email', async () => {
-    await failFor(0, 3, withTeams);
+describe('Discord', () => {
+  it('posts to the project’s webhook with a mention of each owner, besides the email', async () => {
+    await failFor(0, 3, withDiscord);
 
     expect(
       (await listNotifications(db)).map((n) => [n.channel, n.recipients, n.cc]).sort(),
     ).toEqual([
+      ['discord:shop-frontend', ['<@80351110224678913>'], []],
       ['email', ['tomasz@example.com'], []],
-      ['teams:shop-frontend', ['Tomasz Kowalski <tomasz@example.com>'], []],
     ]);
   });
 });
@@ -282,8 +282,8 @@ describe('email as a fallback', () => {
     // emailFallbackFrom: critical in examples/config.
     await failFor(0, 3, atSeverity(example, 'high'));
     expect((await listNotifications(db)).map((n) => n.channel).sort()).toEqual([
+      'discord:shop-frontend',
       'slack:shop-frontend',
-      'teams:shop-frontend',
     ]);
   });
 
@@ -293,12 +293,12 @@ describe('email as a fallback', () => {
   });
 
   it('announces the resolution only where the problem was announced', async () => {
-    const high = atSeverity(withTeams, 'high');
+    const high = atSeverity(withDiscord, 'high');
     await failFor(0, 3, high);
     await report(minute(3), 'running', high);
     expect((await listNotifications(db)).map((n) => [n.kind, n.channel])).toEqual([
-      ['resolved', 'teams:shop-frontend'],
-      ['opened', 'teams:shop-frontend'],
+      ['resolved', 'discord:shop-frontend'],
+      ['opened', 'discord:shop-frontend'],
     ]);
   });
 });
