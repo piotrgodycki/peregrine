@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "dev": "node --env-file-if-exists=../../.env --watch --conditions=source --import @swc-node/register/esm-register src/main.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch --conditions=peregrine-source --import @swc-node/register/esm-register src/main.ts",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
