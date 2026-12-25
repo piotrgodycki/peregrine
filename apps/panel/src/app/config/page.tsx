@@ -1,78 +1,87 @@
-import { listConfigDeployments } from '@peregrine/db';
+import { type ConfigDeploymentRow, listConfigDeployments } from '@peregrine/db';
 import type { Metadata } from 'next';
+import { Time } from '../../components/time';
 import { database } from '../../lib/db';
-import { formatTime, shortCommit, timeAgo } from '../../lib/format';
+import { plural, shortCommit } from '../../lib/format';
 import { requireAccess } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Configuration' };
 
+const LIMIT = 50;
+const ENTITIES = {
+  person: 'person',
+  project: 'project',
+  server: 'server',
+  hosted: 'hosted platform',
+  owner: 'owner',
+  viewer: 'viewer',
+} satisfies Record<ConfigDeploymentRow['changes'][number]['entity'], string>;
+
+const VERBS = {
+  create: 'Added',
+  add: 'Added',
+  update: 'Changed',
+  restore: 'Restored',
+  archive: 'Removed',
+  remove: 'Removed',
+} satisfies Record<ConfigDeploymentRow['changes'][number]['action'], string>;
+
 export default async function ConfigPage() {
   const access = await requireAccess();
-  const deployments = await listConfigDeployments(database(), { limit: 50, access });
-  const [current] = deployments;
+  const deployments = await listConfigDeployments(database(), { limit: LIMIT, access });
 
   return (
     <>
-      <h1>Configuration</h1>
-      <p className="muted">
-        The configuration repository is the source of truth. To change projects, people, owners or
-        rules, open a pull request there; it applies when the merged commit is deployed.
-      </p>
-      {current ? (
-        <dl className="facts">
-          <dt>Running commit</dt>
-          <dd className="mono">{current.commit ?? 'no commit recorded'}</dd>
-          <dt>Deployed</dt>
-          <dd>
-            {timeAgo(current.appliedAt)} ({formatTime(current.appliedAt)})
-          </dd>
-        </dl>
-      ) : (
-        <p>No configuration has been deployed yet.</p>
-      )}
-
-      <h2>Deployments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Commit</th>
-            <th>Deployed</th>
-            <th>Changes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {deployments.map((deployment) => (
-            <tr key={deployment.id}>
-              <td className="mono">{deployment.id}</td>
-              <td className="mono">{shortCommit(deployment.commit)}</td>
-              <td>{formatTime(deployment.appliedAt)}</td>
-              <td>
-                {deployment.changeCount === 0 ? (
-                  <span className="muted">no changes</span>
-                ) : (
-                  <details>
-                    <summary>{deployment.changeCount} changes</summary>
-                    <ul>
-                      {deployment.changes.map((change) => (
-                        <li key={`${change.action}/${change.entity}/${change.key}`}>
-                          {change.action} {change.entity} <span className="mono">{change.key}</span>
-                          {change.fields && (
-                            <span className="muted">
-                              {' '}
-                              ({change.fields.map((f) => f.field).join(', ')})
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <header className="page-head">
+        <h1>Configuration</h1>
+        <p className="lead">
+          Projects, people, owners and rules live in the configuration repository. To change them,
+          open a pull request there; it applies when the merged commit is deployed.
+        </p>
+      </header>
+      <section>
+        <div className="section-head">
+          <h2>Deployments</h2>
+        </div>
+        {deployments.length === 0 ? (
+          <p className="empty">No configuration has been deployed yet.</p>
+        ) : (
+          <ol className="deployments panel">
+            {deployments.map((deployment, index) => (
+              <li key={deployment.id}>
+                <div className="deployment-head">
+                  <span className="mono commit">{shortCommit(deployment.commit)}</span>
+                  {index === 0 && <span className="status resolved">Running now</span>}
+                  <Time at={deployment.appliedAt} />
+                </div>
+                <Changes deployment={deployment} open={index === 0} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </>
+  );
+}
+
+function Changes({ deployment, open }: { deployment: ConfigDeploymentRow; open: boolean }) {
+  if (deployment.changeCount === 0) {
+    return <p className="muted">No changes to projects or people.</p>;
+  }
+  return (
+    <details open={open}>
+      <summary>{plural(deployment.changeCount, 'change')}</summary>
+      <ul>
+        {deployment.changes.map((change) => (
+          <li key={`${change.action}/${change.entity}/${change.key}`}>
+            {VERBS[change.action]} {ENTITIES[change.entity]}{' '}
+            <span className="mono">{change.key}</span>
+            {change.fields && change.action === 'update' && (
+              <span className="muted"> ({change.fields.map((f) => f.field).join(', ')})</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

@@ -1,50 +1,70 @@
 import type { IncidentRow } from '@peregrine/db';
 import Link from 'next/link';
-import { formatTime, timeAgo } from '../lib/format';
+import { SeverityBadge, StatusBadge } from './badges';
+import { Time } from './time';
 
+/** Incidents as rows; `projectNames` is left out where every incident is of one project. */
 export function IncidentTable({
   incidents,
-  showProject = true,
+  projectNames,
+  people,
 }: {
   incidents: IncidentRow[];
-  showProject?: boolean;
+  projectNames?: Map<string, string>;
+  /** Names of those who acknowledged, by person id. */
+  people: Map<string, string>;
 }) {
   return (
-    <table>
+    <table className="incidents">
       <thead>
         <tr>
-          <th>#</th>
           <th>Severity</th>
-          <th>Status</th>
           <th>Incident</th>
-          {showProject && <th>Project</th>}
-          <th>Server</th>
+          <th>Status</th>
+          <th>Opened</th>
           <th>Last seen</th>
         </tr>
       </thead>
       <tbody>
         {incidents.map((incident) => (
           <tr key={incident.id}>
-            <td className="mono">{incident.id}</td>
             <td>
-              <span className={`badge ${incident.severity}`}>{incident.severity}</span>
+              <SeverityBadge severity={incident.severity} />
+            </td>
+            <td className="wide">
+              <Link href={`/incidents/${incident.id}`} className="row-link">
+                {incident.title}
+              </Link>
+              <span className="sub">
+                #{incident.id}
+                {projectNames && (
+                  <span>{projectNames.get(incident.projectId) ?? incident.projectId}</span>
+                )}
+                {incident.serverId && <span>{incident.serverId}</span>}
+              </span>
             </td>
             <td>
-              <span className={`badge ${incident.status}`}>{incident.status}</span>
+              <StatusBadge status={incident.status} />
+              {incident.status === 'acknowledged' && incident.acknowledgedBy && (
+                <span className="sub">
+                  {people.get(incident.acknowledgedBy) ?? incident.acknowledgedBy}
+                </span>
+              )}
             </td>
-            <td>
-              <Link href={`/incidents/${incident.id}`}>{incident.title}</Link>
+            <td data-label="Opened">
+              <Time at={incident.openedAt} relative />
             </td>
-            {showProject && (
-              <td>
-                <Link href={`/projects/${incident.projectId}`}>{incident.projectId}</Link>
-              </td>
-            )}
-            <td className="mono">{incident.serverId ?? '—'}</td>
-            <td title={formatTime(incident.lastSeenAt)}>{timeAgo(incident.lastSeenAt)}</td>
+            <td data-label="Last seen">
+              <Time at={incident.lastSeenAt} relative />
+            </td>
           </tr>
         ))}
       </tbody>
     </table>
   );
+}
+
+/** The people an incident list mentions. */
+export function acknowledgedBy(incidents: IncidentRow[]): string[] {
+  return [...new Set(incidents.flatMap((i) => i.acknowledgedBy ?? []))];
 }

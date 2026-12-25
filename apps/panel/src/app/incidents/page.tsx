@@ -1,13 +1,16 @@
-import { listIncidents, listProjectSummaries } from '@peregrine/db';
+import { listIncidents, personNames } from '@peregrine/db';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { IncidentTable } from '../../components/incident-table';
+import { acknowledgedBy, IncidentTable } from '../../components/incident-table';
+import { ProjectFilter } from '../../components/project-filter';
+import { projectSummaries } from '../../lib/data';
 import { database } from '../../lib/db';
 import { parseStatuses } from '../../lib/format';
 import { requireAccess } from '../../lib/session';
 
 export const metadata: Metadata = { title: 'Incidents' };
 
+const LIMIT = 200;
 const VIEWS = [
   { status: 'unresolved', label: 'Unresolved' },
   { status: 'resolved', label: 'Resolved' },
@@ -29,52 +32,54 @@ export default async function IncidentsPage({
       projectIds,
       statuses: parseStatuses(status),
       ...(project ? { projectId: project } : {}),
-      limit: 200,
+      limit: LIMIT,
     }),
-    listProjectSummaries(db, { projectIds }),
+    projectSummaries(),
   ]);
-
-  const href = (next: { status?: string; project?: string | undefined }) => {
-    const query: Record<string, string> = {};
-    const s = next.status ?? status;
-    if (s !== 'unresolved') query.status = s;
-    const p = 'project' in next ? next.project : project;
-    if (p) query.project = p;
-    return { pathname: '/incidents' as const, query };
-  };
+  const people = await personNames(db, acknowledgedBy(incidents));
+  const names = projects
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <>
-      <h1>Incidents</h1>
-      <nav className="filters" aria-label="Status">
-        {VIEWS.map((view) => (
-          <Link
-            key={view.status}
-            href={href({ status: view.status })}
-            aria-current={view.status === status ? 'page' : undefined}
-          >
-            {view.label}
-          </Link>
-        ))}
-      </nav>
-      <nav className="filters" aria-label="Project">
-        <Link href={href({ project: undefined })} aria-current={project ? undefined : 'page'}>
-          All projects
-        </Link>
-        {projects.map((p) => (
-          <Link
-            key={p.id}
-            href={href({ project: p.id })}
-            aria-current={p.id === project ? 'page' : undefined}
-          >
-            {p.name}
-          </Link>
-        ))}
-      </nav>
+      <header className="page-head">
+        <h1>Incidents</h1>
+      </header>
+      <div className="toolbar">
+        <nav className="segments" aria-label="Status">
+          {VIEWS.map((view) => (
+            <Link
+              key={view.status}
+              href={{
+                pathname: '/incidents',
+                query: {
+                  ...(view.status === 'unresolved' ? {} : { status: view.status }),
+                  ...(project ? { project } : {}),
+                },
+              }}
+              aria-current={view.status === status ? 'page' : undefined}
+            >
+              {view.label}
+            </Link>
+          ))}
+        </nav>
+        <ProjectFilter projects={names} project={project} status={status} />
+      </div>
       {incidents.length > 0 ? (
-        <IncidentTable incidents={incidents} />
+        <IncidentTable
+          incidents={incidents}
+          projectNames={new Map(names.map((p) => [p.id, p.name]))}
+          people={people}
+        />
       ) : (
-        <p className="muted">No incidents match.</p>
+        <p className="empty">
+          {status === 'unresolved' ? 'No open incidents.' : 'No incidents match.'}{' '}
+          {project && <Link href="/incidents">Show every project</Link>}
+        </p>
+      )}
+      {incidents.length === LIMIT && (
+        <p className="muted">The {LIMIT} most severe. Choose a project to see the rest.</p>
       )}
     </>
   );

@@ -20,8 +20,13 @@ const SUGGESTIONS = {
   ],
 };
 
-/** A new conversation, or the one with this id. */
-export async function ChatPage({ id }: { id?: string }) {
+const ABOUT_INCIDENT = {
+  en: (incident: number) => `What is behind incident #${incident}, and what should be done first?`,
+  pl: (incident: number) => `Co jest przyczyną incydentu #${incident} i od czego zacząć?`,
+};
+
+/** A new conversation, or the one with this id. `incident` starts a question about it. */
+export async function ChatPage({ id, incident }: { id?: string; incident?: number | undefined }) {
   await requireSession();
   const status = await chatStatus();
   if (!status.available) notFound();
@@ -31,14 +36,16 @@ export async function ChatPage({ id }: { id?: string }) {
   ]);
   if (id && !open) notFound();
   const polish = (await headers()).get('accept-language')?.toLowerCase().startsWith('pl');
+  const language = polish ? 'pl' : 'en';
   return (
     <Chat
-      key={id ?? 'new'}
+      key={id ?? `new/${incident ?? ''}`}
       projects={status.projects}
-      suggestions={SUGGESTIONS[polish ? 'pl' : 'en']}
+      suggestions={SUGGESTIONS[language]}
       initialConversations={conversations}
       initialId={id}
       initialMessages={open?.messages ?? []}
+      initialDraft={incident === undefined ? '' : ABOUT_INCIDENT[language](incident)}
     />
   );
 }

@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { ProjectAccess } from './access.js';
 import type { Executor } from './database.js';
 import { configDeployments, incidents, people, projectOwners, projects } from './schema.js';
 import { listServers, type ServerOverview } from './queries.js';
+import { severityRank } from './severity.js';
 import type { Change } from './sync.js';
 
 /*
@@ -98,6 +99,83 @@ function countServers(rows: ServerOverview[]): ProjectSummary['servers'] {
     silent: rows.filter((s) => s.status === 'silent').length,
     never: rows.filter((s) => s.status === 'never').length,
   };
+}
+
+export interface DayState {
+  /** `YYYY-MM-DD`, in UTC like every time the panel shows on the server. */
+  date: string;
+  /** Incidents that were unresolved at some moment of the day. */
+  incidents: number;
+  /** The most severe of them. */
+  worst: string | null;
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * What each project went through in the last days, today included, oldest day first. An
+ * incident counts on every day from when it opened until it was resolved; one that was
+ * reopened counts for the time in between too.
+ */
+export async function projectHistory(
+  db: Executor,
+  { projectIds, days }: { projectIds: string[]; days: number },
+  now: Date = new Date(),
+): Promise<Map<string, DayState[]>> {
+  const today = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
+  const starts = Array.from({ length: days }, (_, i) => today - (days - 1 - i) * DAY_MS);
+  const rows =
+    projectIds.length === 0
+      ? []
+      : await db
+          .select({
+            projectId: incidents.projectId,
+            severity: incidents.severity,
+            openedAt: incidents.openedAt,
+            resolvedAt: incidents.resolvedAt,
+          })
+          .from(incidents)
+          .where(
+            and(
+              inArray(incidents.projectId, projectIds),
+              or(
+                isNull(incidents.resolvedAt),
+                gte(incidents.resolvedAt, new Date(starts[0] ?? today)),
+              ),
+            ),
+          );
+  return new Map(
+    projectIds.map((id) => {
+      const own = rows.filter((r) => r.projectId === id);
+      const states = starts.map((start) => {
+        const during = own.filter(
+          (r) =>
+            r.openedAt.getTime() < start + DAY_MS &&
+            (r.resolvedAt === null || r.resolvedAt.getTime() >= start),
+        );
+        const worst = during.reduce<string | null>(
+          (w, r) => (w === null || severityRank(r.severity) > severityRank(w) ? r.severity : w),
+          null,
+        );
+        return {
+          date: new Date(start).toISOString().slice(0, 10),
+          incidents: during.length,
+          worst,
+        };
+      });
+      return [id, states] as const;
+    }),
+  );
+}
+
+/** Names of people by id, those no longer in the configuration included. */
+export async function personNames(db: Executor, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: people.id, name: people.name })
+    .from(people)
+    .where(inArray(people.id, ids));
+  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 export interface ConfigDeploymentRow {
