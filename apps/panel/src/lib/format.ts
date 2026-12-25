@@ -27,16 +27,18 @@ export function shortCommit(commit: string | null): string {
   return commit ? commit.slice(0, 7) : 'no commit';
 }
 
-/** Open incidents per severity, most severe first, as "2 critical, 1 high". */
-export function describeOpenIncidents(counts: Record<string, number>): string {
-  const known = SEVERITIES.filter((s) => (counts[s] ?? 0) > 0).map((s) => `${counts[s] ?? 0} ${s}`);
-  const other = Object.entries(counts)
-    .filter(
-      ([severity, count]) => count > 0 && !(SEVERITIES as readonly string[]).includes(severity),
-    )
-    .map(([severity, count]) => `${count} ${severity}`);
-  const all = [...known, ...other];
-  return all.length > 0 ? all.join(', ') : 'none';
+/** The most severe of a project's open incidents. */
+export function worstSeverity(counts: Record<string, number>): string | undefined {
+  return SEVERITIES.find((s) => (counts[s] ?? 0) > 0);
+}
+
+export function countOpen(counts: Record<string, number>): number {
+  return Object.values(counts).reduce((sum, n) => sum + n, 0);
+}
+
+/** "1 server", "3 servers". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** Owners grouped by role: { devops: ['Tomasz Kowalski'], frontend: ['Anna Nowak'] }. */

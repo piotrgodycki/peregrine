@@ -144,8 +144,11 @@ export { formatMinutes, renderMonthlyReport } from './report-text.js';
 export { type ProjectAccess, projectAccess } from './access.js';
 export {
   type ConfigDeploymentRow,
+  type DayState,
   listConfigDeployments,
   listProjectSummaries,
+  personNames,
+  projectHistory,
   type ProjectOwner,
   type ProjectSummary,
 } from './panel.js';

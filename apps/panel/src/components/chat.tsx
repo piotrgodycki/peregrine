@@ -6,6 +6,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ChatAnswerStatus, ChatConversation, ChatMessage } from '../lib/chat-api';
 import { chatEvents } from '../lib/chat-stream';
 import { ChatAnswer } from './chat-answer';
+import { CopyButton } from './copy-button';
+import { Icon } from './icons';
 
 /** A message on the page; a question has no id until the central service stored it. */
 interface ShownMessage extends Omit<ChatMessage, 'id'> {
@@ -18,6 +20,8 @@ interface ChatProps {
   initialConversations: ChatConversation[];
   initialId: string | undefined;
   initialMessages: ChatMessage[];
+  /** A question to start from, not sent until the person does. */
+  initialDraft: string;
 }
 
 const ACTIVITY: Record<string, string> = {
@@ -52,7 +56,7 @@ export function Chat(props: ChatProps) {
   const [conversations, setConversations] = useState(props.initialConversations);
   const [id, setId] = useState(props.initialId);
   const [messages, setMessages] = useState<ShownMessage[]>(props.initialMessages);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(props.initialDraft);
   const [editing, setEditing] = useState<number>();
   const [project, setProject] = useState('');
   const [activity, setActivity] = useState<string>();
@@ -211,11 +215,11 @@ export function Chat(props: ChatProps) {
   return (
     <div className="chat">
       <aside className="chat-list">
-        <button type="button" onClick={startNew}>
+        <button type="button" className="secondary" onClick={startNew}>
           New chat
         </button>
         <h2>Your conversations</h2>
-        {conversations.length === 0 && <p className="muted">None yet.</p>}
+        {conversations.length === 0 && <p className="muted small">None yet.</p>}
         <ul>
           {conversations.map((conversation) => (
             <ConversationItem
@@ -313,42 +317,47 @@ export function Chat(props: ChatProps) {
               </button>
             </p>
           )}
-          <label htmlFor="question">Ask about projects, incidents or vulnerabilities</label>
-          <textarea
-            id="question"
-            ref={input}
-            rows={2}
-            maxLength={8000}
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          <div className="chat-form-row">
-            <select
-              aria-label="Project"
-              value={project}
+          <div className="composer">
+            <textarea
+              id="question"
+              ref={input}
+              rows={2}
+              maxLength={8000}
+              aria-label="Your question"
+              placeholder="Ask about projects, incidents or vulnerabilities"
+              value={draft}
               onChange={(event) => {
-                setProject(event.target.value);
+                setDraft(event.target.value);
               }}
-            >
-              <option value="">All projects</option>
-              {props.projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            {answering ? (
-              <button type="button" onClick={() => running.current?.abort()}>
-                Stop
-              </button>
-            ) : (
-              <button type="submit" disabled={!draft.trim()}>
-                Ask
-              </button>
-            )}
+              onKeyDown={onKeyDown}
+            />
+            <div className="composer-row">
+              <select
+                aria-label="Project"
+                value={project}
+                onChange={(event) => {
+                  setProject(event.target.value);
+                }}
+              >
+                <option value="">All projects</option>
+                {props.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {answering ? (
+                <button type="button" onClick={() => running.current?.abort()}>
+                  <Icon name="stop" />
+                  Stop
+                </button>
+              ) : (
+                <button type="submit" disabled={!draft.trim()}>
+                  <Icon name="up" />
+                  Ask
+                </button>
+              )}
+            </div>
           </div>
           <p className="muted small">
             The chat only reads. AI can be wrong, so check the linked incident.
@@ -445,30 +454,5 @@ function ConversationItem({
         </div>
       )}
     </li>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [label, setLabel] = useState('Copy');
-  return (
-    <button
-      type="button"
-      className="quiet"
-      onClick={() => {
-        navigator.clipboard.writeText(text).then(
-          () => {
-            setLabel('Copied');
-          },
-          () => {
-            setLabel('Copying failed');
-          },
-        );
-        setTimeout(() => {
-          setLabel('Copy');
-        }, 2_000);
-      }}
-    >
-      {label}
-    </button>
   );
 }

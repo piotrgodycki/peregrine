@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { Sidebar } from '../components/sidebar';
+import { ThemeSwitch } from '../components/theme-switch';
 import { chatStatus } from '../lib/chat-api';
+import { projectSummaries } from '../lib/data';
+import { countOpen, worstSeverity } from '../lib/format';
 import { currentSession } from '../lib/session';
+import { parseTheme, THEME_COOKIE } from '../lib/theme';
 import { signOut } from './actions';
+import './tokens.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,36 +20,36 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
-  const chat = session && (await chatStatus()).available;
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const [projects, chat] = session
+    ? await Promise.all([projectSummaries(), chatStatus()])
+    : [[], undefined];
   return (
-    <html lang="en">
-      <body>
-        <header className="topbar">
-          <Link href="/" className="brand">
-            Peregrine
-          </Link>
-          {session && (
-            <>
-              <nav>
-                <Link href="/">Projects</Link>
-                <Link href="/incidents">Incidents</Link>
-                {chat && <Link href="/chat">Chat</Link>}
-                <Link href="/config">Configuration</Link>
-              </nav>
+    <html lang="en" data-theme={theme === 'system' ? undefined : theme}>
+      <body className={session ? 'signed-in' : 'signed-out'}>
+        {session && (
+          <>
+            <a href="#content" className="skip">
+              Skip to content
+            </a>
+            <Sidebar
+              projects={projects.map((p) => ({
+                id: p.id,
+                name: p.name,
+                worst: worstSeverity(p.openIncidents),
+              }))}
+              openIncidents={projects.reduce((sum, p) => sum + countOpen(p.openIncidents), 0)}
+              chat={chat?.available ?? false}
+            >
+              <ThemeSwitch initial={theme} />
               <form action={signOut} className="who">
                 <span>{session.name}</span>
-                <button type="submit" className="link">
-                  Sign out
-                </button>
+                <button type="submit">Sign out</button>
               </form>
-            </>
-          )}
-        </header>
-        <main>{children}</main>
-        <footer className="footnote">
-          Read-only. Change projects, people and rules with a pull request to the configuration
-          repository.
-        </footer>
+            </Sidebar>
+          </>
+        )}
+        <main id="content">{children}</main>
       </body>
     </html>
   );

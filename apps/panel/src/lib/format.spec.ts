@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  describeOpenIncidents,
+  countOpen,
   formatTime,
   formatUsd,
   ownersByRole,
   parseId,
   parseStatuses,
+  plural,
   shortCommit,
   timeAgo,
+  worstSeverity,
 } from './format';
 
 describe('timeAgo', () => {
@@ -32,10 +34,12 @@ describe('formatting', () => {
     expect(formatUsd(0.158)).toBe('$0.16');
   });
 
-  it('describes open incidents, most severe first', () => {
-    expect(describeOpenIncidents({ high: 1, critical: 2, low: 0 })).toBe('2 critical, 1 high');
-    expect(describeOpenIncidents({ info: 1 })).toBe('1 info');
-    expect(describeOpenIncidents({})).toBe('none');
+  it('sums up open incidents', () => {
+    expect(worstSeverity({ medium: 1, high: 2, critical: 0 })).toBe('high');
+    expect(worstSeverity({})).toBeUndefined();
+    expect(countOpen({ medium: 1, high: 2 })).toBe(3);
+    expect(plural(1, 'server')).toBe('1 server');
+    expect(plural(2, 'agent has', 'agents have')).toBe('2 agents have');
   });
 
   it('groups owners by role', () => {

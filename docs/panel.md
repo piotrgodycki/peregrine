@@ -5,14 +5,23 @@ anything: projects, people, owners and rules change only through a pull request 
 configuration repository, which is deployed on merge. The chat's conversations are the one
 thing people create here; the central service stores them, not the panel.
 
-| Page              | What it shows                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| `/`               | Projects with their owners by role, agent status, open incidents and the deployed commit   |
-| `/projects/<id>`  | Servers with agent status and last reading, open incidents, vulnerabilities and inventory  |
-| `/incidents`      | Incidents, filtered by status (unresolved, resolved, all) and by project                   |
-| `/incidents/<id>` | Details, the Jira issue, the latest AI analysis and the timeline                           |
-| `/chat`           | A chat with the AI about the projects, when it is turned on (see [chat.md](chat.md))       |
-| `/config`         | The running configuration commit and the history of deployments with what each one changed |
+| Page                                  | What it shows                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `/`                                   | Open incidents, then every project with its last 30 days, agents and owners, those in the worst state first |
+| `/projects/<id>`                      | The project's last 30 days, open incidents, and servers with their load over 24 hours                       |
+| `/projects/<id>?view=vulnerabilities` | Known vulnerabilities, each once with the servers it affects and the version that fixes it                  |
+| `/projects/<id>?view=components`      | What each server runs, side by side, with versions that differ or are vulnerable marked                     |
+| `/projects/<id>?view=activity`        | The newest changes on the servers: versions, processes, agents                                              |
+| `/incidents`                          | Incidents, filtered by status (unresolved, resolved, all) and by project                                    |
+| `/incidents/<id>`                     | The latest AI analysis, what was found, the timeline and the Jira issue                                     |
+| `/chat`                               | A chat with the AI about the projects, when it is turned on (see [chat.md](chat.md))                        |
+| `/config`                             | The history of configuration deployments with what each one changed; the first runs now                     |
+
+In a project's last 30 days each bar is a day (in UTC), as tall as the most severe incident
+that was unresolved on it. Other times are in the reader's own time zone.
+
+The panel follows the system's light or dark setting; the switch in the sidebar overrides it
+and is kept in a cookie in that browser.
 
 Every page is limited to the projects the person owns or views, or shows all of them with
 `access: all` (see [configuration.md](configuration.md#who-sees-a-project)).
