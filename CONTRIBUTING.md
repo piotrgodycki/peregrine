@@ -25,6 +25,9 @@ pnpm dev
 The repository layout and the documentation of each part are in the [README](README.md)
 and in [docs/](docs).
 
+AI coding agents (Claude Code and similar) do not use your `.env`. They follow
+[AGENTS.md](AGENTS.md) and run with test keys from `.env.agents`.
+
 ## Making a change
 
 1. Create a branch from `main` named `feature/<KEY>-<issue>-<short-description>` or
